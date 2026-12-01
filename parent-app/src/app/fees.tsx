@@ -9,6 +9,7 @@ import { ScreenLoader } from '@/components/screen-loader';
 import { floatingShadow, radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { useParentQuery } from '@/lib/use-parent-query';
 import { formatFee, formatPaidOn, monthName, schoolYearMonth } from '@/lib/school';
 
 type Charge = {
@@ -27,7 +28,7 @@ function shortMonth(month: number) {
 /** This month's fee, then earlier months, for the parent's child. */
 export default function FeesScreen() {
   const colors = useTheme();
-  const fees = useQuery(api.parent.fees.mine);
+  const fees = useParentQuery(api.parent.fees.mine);
   const now = schoolYearMonth();
   const current = fees?.charges.find((charge) => charge.year === now.year && charge.month === now.month);
   const earlier = fees?.charges.filter((charge) => !(charge.year === now.year && charge.month === now.month)) ?? [];
@@ -154,8 +155,8 @@ function ChargeRow({ charge }: { charge: Charge }) {
   );
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <ParentError retry={retry} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <ParentError error={error} retry={retry} />;
 }
 
 const styles = StyleSheet.create({

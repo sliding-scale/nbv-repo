@@ -23,7 +23,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAction, useMutation, useQuery } from 'convex/react';
+import { useAction, useMutation } from 'convex/react';
 import { useAuthActions } from '@convex-dev/auth/react';
 import { CodeInput } from '@/components/auth/code-input';
 import { EmailField } from '@/components/auth/email-field';
@@ -31,6 +31,7 @@ import { PrimaryButton } from '@/components/primary-button';
 import { radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { useParentQuery } from '@/lib/use-parent-query';
 import { EMAIL_PATTERN, normalizeEmail, OTP_LENGTH, RESEND_COOLDOWN_S } from '@/lib/sign-in';
 import { convexErrorMessage } from '@/lib/tracking';
 
@@ -241,7 +242,7 @@ function initials(name: string) {
 
 function MainStep({ justChanged, onChangeEmail }: { justChanged: boolean; onChangeEmail: () => void }) {
   const colors = useTheme();
-  const me = useQuery(api.parent.account.me);
+  const me = useParentQuery(api.parent.account.me);
 
   if (me === undefined) return <ActivityIndicator style={styles.loading} color={colors.primary} />;
 

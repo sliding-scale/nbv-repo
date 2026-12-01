@@ -11,6 +11,7 @@ import { SettingsSheet } from '@/components/settings/settings-sheet';
 import { floatingShadow, radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { useParentQuery } from '@/lib/use-parent-query';
 import { firstName, formatFee, greeting, monthName, schoolYearMonth } from '@/lib/school';
 import type { VanState } from '@/lib/tracking';
 
@@ -39,10 +40,10 @@ function rideCopy(state: VanState['state'] | undefined) {
 export default function HomeScreen() {
   const colors = useTheme();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const me = useQuery(api.parent.account.me);
-  const driver = useQuery(api.parent.driver.details);
-  const fees = useQuery(api.parent.fees.mine);
-  const tracking = useQuery(api.parent.tracking.myVan);
+  const me = useParentQuery(api.parent.account.me);
+  const driver = useParentQuery(api.parent.driver.details);
+  const fees = useParentQuery(api.parent.fees.mine);
+  const tracking = useParentQuery(api.parent.tracking.myVan);
 
   const name = me ? firstName(me.fullName) : '';
   const { year, month } = schoolYearMonth();
@@ -227,8 +228,8 @@ export default function HomeScreen() {
   );
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return <ParentError retry={retry} />;
+}
 }
 
 const styles = StyleSheet.create({

@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useConvexAuth } from 'convex/react';
-import { ConvexAuthProvider } from '@convex-dev/auth/react';
+import { ConvexAuthProvider, useAuthToken } from '@convex-dev/auth/react';
 import { useTheme } from '@/hooks/use-theme';
 import { convex, tokenStorage } from '@/lib/convex';
 
@@ -15,23 +15,31 @@ SplashScreen.preventAutoHideAsync();
 
 /**
  * Signed out: onboarding → email → code. Signed in: home.
- * Screens outside the active guard can't be reached, so signing in or out moves the
- * parent to the right place automatically, and a saved session skips onboarding on launch.
+ * Screens outside the active guard can't be reached. Signing in leaves the code screen
+ * for the dashboard (home). Signing out leaves the dashboard for Get started.
  */
 function RootStack() {
   const colors = useTheme();
+  const pathname = usePathname();
   const { isLoading, isAuthenticated } = useConvexAuth();
+  const token = useAuthToken();
+  // The live connection can drop after the code is accepted. The saved session is enough
+  // to leave the code screen; the dashboard fills in when the connection returns.
+  const signedIn = isAuthenticated || token !== null;
 
   useEffect(() => {
     if (!isLoading) SplashScreen.hideAsync();
   }, [isLoading]);
 
+  useEffect(() => {
+    const onboarding = pathname === '/' || pathname.startsWith('/login');
+    if (signedIn && onboarding) router.replace('/home');
+  }, [signedIn, pathname]);
+
   if (isLoading) return null;
 
   return (
     <Stack
-      key={isAuthenticated ? 'app' : 'auth'}
-      initialRouteName={isAuthenticated ? 'home' : 'index'}
       screenOptions={{
         headerShown: false,
         // Native slide. The screen behind stays put, so the move never opens onto a blank page.
@@ -40,12 +48,12 @@ function RootStack() {
         contentStyle: { backgroundColor: colors.surface },
       }}
     >
-      <Stack.Protected guard={!isAuthenticated}>
+      <Stack.Protected guard={!signedIn} redirectTo="/home">
         <Stack.Screen name="index" />
         <Stack.Screen name="login/index" />
         <Stack.Screen name="login/verify" />
       </Stack.Protected>
-      <Stack.Protected guard={isAuthenticated}>
+      <Stack.Protected guard={signedIn}>
         <Stack.Screen name="home" />
         <Stack.Screen name="track" />
         <Stack.Screen name="driver" />
