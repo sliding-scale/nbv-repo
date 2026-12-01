@@ -48,7 +48,6 @@ export default function LoginVerifyScreen() {
     try {
       const { signingIn } = await signIn(OTP_PROVIDER, { email, code: value });
       if (!signingIn) throw new Error('Sign-in was not completed');
-      router.replace('/home');
     } catch {
       setNotice({
         tone: 'error',

@@ -5,7 +5,6 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useQuery } from 'convex/react';
 import { ParentError } from '@/components/parent-error';
 import { ScreenLoader } from '@/components/screen-loader';
 import { LastReportPill, MapIconButton, StatusCard } from '@/components/tracking/map-controls';
@@ -13,6 +12,7 @@ import { VanMap } from '@/components/tracking/van-map';
 import { spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { useParentQuery } from '@/lib/use-parent-query';
 import { formatReportTime, isStale, stopsForMap, useNow, type VanState } from '@/lib/tracking';
 
 type Ionicon = ComponentProps<typeof Ionicons>['name'];
@@ -65,7 +65,7 @@ function goHome() {
 export default function TrackScreen() {
   const colors = useTheme();
   const insets = useSafeAreaInsets();
-  const data = useQuery(api.parent.tracking.myVan);
+  const data = useParentQuery(api.parent.tracking.myVan);
   const van = data?.van;
   const stops = stopsForMap(data?.stops);
   const now = useNow();
@@ -123,8 +123,8 @@ export default function TrackScreen() {
   );
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <ParentError retry={retry} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <ParentError error={error} retry={retry} />;
 }
 
 const styles = StyleSheet.create({

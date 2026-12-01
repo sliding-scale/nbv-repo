@@ -10,6 +10,7 @@ import { ScreenLoader } from '@/components/screen-loader';
 import { floatingShadow, radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
+import { useParentQuery } from '@/lib/use-parent-query';
 
 function callDriver(phone: string) {
   const number = phone.replace(/\s/g, '');
@@ -26,7 +27,7 @@ function initials(name: string) {
 /** Driver and van for the parent's child. No live location. */
 export default function DriverScreen() {
   const colors = useTheme();
-  const details = useQuery(api.parent.driver.details);
+  const details = useParentQuery(api.parent.driver.details);
   const driverName = details?.van?.driverName?.trim() ?? '';
   const driverPhone = details?.van?.driverPhone?.trim() ?? '';
   const childName = details?.child?.fullName ?? '';
@@ -173,8 +174,8 @@ function Empty({ icon, title, message }: { icon: ComponentProps<typeof Ionicons>
   );
 }
 
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <ParentError retry={retry} />;
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return <ParentError error={error} retry={retry} />;
 }
 
 const styles = StyleSheet.create({
