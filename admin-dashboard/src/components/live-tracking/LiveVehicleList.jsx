@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Info, LocateFixed, Search } from 'lucide-react'
 import Badge from '../common/Badge'
+import Toggle from '../common/Toggle'
 import { gpsStatuses } from '../../config/gpsStatus'
 import { timeAgo } from '../../utils/dashboard'
 import { useSpeedLimit } from '../../hooks/useSpeedLimit'
@@ -11,7 +12,7 @@ import { inputClass } from '../common/inputClass'
  * Side list of active vans. Clicking a row locates it on the map; the info button opens its details.
  * Vans with no GPS fix yet are listed but can't be located.
  */
-export default function LiveVehicleList({ vehicles, highlightedId, onLocate, onOpenDetails }) {
+export default function LiveVehicleList({ vehicles, highlightedId, onLocate, onOpenDetails, dropoffVanIds, onToggleDropoff }) {
   const speedLimit = useSpeedLimit()
   const [query, setQuery] = useState('')
   const q = query.trim().toLowerCase()
@@ -48,7 +49,8 @@ export default function LiveVehicleList({ vehicles, highlightedId, onLocate, onO
             const state = movementStates[movementStateFor(v)]
             const selected = v.id === highlightedId
             return (
-              <li key={v.id} className={`flex items-stretch ${selected ? 'bg-blue-50' : ''}`}>
+              <li key={v.id} className={selected ? 'bg-blue-50' : ''}>
+                <div className="flex items-stretch">
                 <button
                   type="button"
                   onClick={() => (located ? onLocate(v) : onOpenDetails(v))}
@@ -91,6 +93,15 @@ export default function LiveVehicleList({ vehicles, highlightedId, onLocate, onO
                 >
                   <Info size={16} />
                 </button>
+                </div>
+                <div className="border-t border-slate-100 px-3 py-2">
+                  <Toggle
+                    id={`dropoff-${v.id}`}
+                    label="Show student drop-off"
+                    checked={dropoffVanIds.has(v.id)}
+                    onChange={(on) => onToggleDropoff(v.id, on)}
+                  />
+                </div>
               </li>
             )
           })}

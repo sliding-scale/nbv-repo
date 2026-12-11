@@ -172,21 +172,13 @@ export default function StudentFormModal({ student, students, parents, vehicles,
               </select>
             </FormField>
           </div>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <LocationField
-              label="Pickup location"
-              value={form.pickupLocation}
-              onChange={(loc) => set('pickupLocation', loc)}
-              savedLocations={savedLocations}
-            />
-            <LocationField
-              label="Drop-off location"
-              tone="green"
-              value={form.dropoffLocation}
-              onChange={(loc) => set('dropoffLocation', loc)}
-              savedLocations={savedLocations}
-            />
-          </div>
+          <LocationField
+            label="Residence address"
+            tone="green"
+            value={form.dropoffLocation}
+            onChange={(loc) => set('dropoffLocation', loc)}
+            savedLocations={savedLocations}
+          />
         </section>
       </form>
     </Modal>

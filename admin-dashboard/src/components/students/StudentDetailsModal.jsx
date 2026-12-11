@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { useQuery } from 'convex/react'
 import { AdvancedMarker, Map, Pin } from '@vis.gl/react-google-maps'
+import { api } from '@backend/_generated/api'
 import { Marker, useMap as useLeafletMap } from 'react-leaflet'
 import { Bus, ExternalLink, Mail, Pencil, Phone, User, Wallet } from 'lucide-react'
 import Badge from '../common/Badge'
@@ -75,8 +77,8 @@ function OsmStopsMap({ pickup, dropoff }) {
   return (
     <div className="mt-3 h-56 overflow-hidden rounded-lg border border-slate-200">
       <OsmCanvas center={points[0]} zoom={15}>
-        {pickup && <Marker position={toLatLng(pickup)} icon={dotIcon('#2563eb')} title="Pickup" />}
-        {dropoff && <Marker position={toLatLng(dropoff)} icon={dotIcon('#16a34a')} title="Drop-off" />}
+        {pickup && <Marker position={toLatLng(pickup)} icon={dotIcon('#2563eb')} title="School address" />}
+        {dropoff && <Marker position={toLatLng(dropoff)} icon={dotIcon('#16a34a')} title="Residence address" />}
         <FitStops points={points} />
       </OsmCanvas>
     </div>
@@ -107,12 +109,12 @@ function GoogleStopsMap({ pickup, dropoff }) {
         zoomControl
       >
         {pickup && (
-          <AdvancedMarker position={pickup} title="Pickup">
+          <AdvancedMarker position={pickup} title="School address">
             <Pin background="#2563eb" borderColor="#1e40af" glyphColor="#fff" />
           </AdvancedMarker>
         )}
         {dropoff && (
-          <AdvancedMarker position={dropoff} title="Drop-off">
+          <AdvancedMarker position={dropoff} title="Residence address">
             <Pin background="#16a34a" borderColor="#166534" glyphColor="#fff" />
           </AdvancedMarker>
         )}
@@ -124,6 +126,8 @@ function GoogleStopsMap({ pickup, dropoff }) {
 const StopsMap = withMapFallback(GoogleStopsMap, OsmStopsMap)
 
 export default function StudentDetailsModal({ student, parentsById, vehiclesById, onEdit, onClose }) {
+  const settings = useQuery(api.admin.finance.getSettings)
+  const schoolLocation = settings?.schoolLocation ?? null
   const vehicle = vehiclesById[student.vehicleId]
   const parents = student.parentIds.map((id) => parentsById[id]).filter(Boolean)
   const inactive = student.status === 'inactive'
@@ -201,10 +205,10 @@ export default function StudentDetailsModal({ student, parentsById, vehiclesById
 
         <Section title="Locations">
           <div className="grid gap-3 sm:grid-cols-2">
-            <LocationCard title="Pickup" location={student.pickupLocation} color="#2563eb" />
-            <LocationCard title="Drop-off" location={student.dropoffLocation} color="#16a34a" />
+            <LocationCard title="School address" location={schoolLocation} color="#2563eb" />
+            <LocationCard title="Residence address" location={student.dropoffLocation} color="#16a34a" />
           </div>
-          <StopsMap pickup={student.pickupLocation} dropoff={student.dropoffLocation} />
+          <StopsMap pickup={schoolLocation} dropoff={student.dropoffLocation} />
         </Section>
       </div>
     </Modal>

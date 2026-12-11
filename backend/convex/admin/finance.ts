@@ -4,6 +4,8 @@
  * Client usage (admin-dashboard):
  *   useQuery(api.admin.finance.getSettings)
  *   useMutation(api.admin.finance.setSpeedLimit)
+ *   useMutation(api.admin.finance.setSchoolLocation)
+ *   useMutation(api.admin.finance.setEmergencyContact)
  *   useQuery(api.admin.finance.listMonth, { year, month })
  *   useQuery(api.admin.finance.arrears, { year, month })
  *   useQuery(api.admin.finance.history, { studentId })
@@ -17,6 +19,8 @@ import { ConvexError, v } from "convex/values";
 import type { Id } from "../_generated/dataModel";
 import { mutation, query } from "../_generated/server";
 import { requireAdmin } from "../lib/auth";
+import { cleanLocation } from "../lib/locations";
+import { locationValidator } from "../lib/validators";
 import { SPEED_LIMIT_KMH } from "../lib/monitoringConfig";
 import {
   assertPeriod,
@@ -36,7 +40,39 @@ export const getSettings = query({
     const settings = await getFeeSettings(ctx);
     return {
       speedLimitKmh: settings?.speedLimitKmh ?? SPEED_LIMIT_KMH,
+      schoolLocation: settings?.schoolLocation ?? null,
+      emergencyContact: settings?.emergencyContact ?? { name: "", phone: "" },
     };
+  },
+});
+
+/** Save the school-wide emergency contact shown to parents on the driver screen. */
+export const setEmergencyContact = mutation({
+  args: { name: v.string(), phone: v.string() },
+  handler: async (ctx, { name, phone }) => {
+    await requireAdmin(ctx);
+    const contactName = name.trim();
+    const contactPhone = phone.trim();
+    const digits = contactPhone.replace(/\D/g, "");
+    if (contactPhone && (!/^\+?[\d\s()-]+$/.test(contactPhone) || digits.length < 7 || digits.length > 15)) {
+      throw new ConvexError({ code: "INVALID_INPUT", field: "phone", message: "Enter a valid phone number, e.g. +92 300 1234567." });
+    }
+    const emergencyContact = { name: contactName, phone: contactPhone };
+    const existing = await getFeeSettings(ctx);
+    if (existing) await ctx.db.patch("feeSettings", existing._id, { emergencyContact });
+    else await ctx.db.insert("feeSettings", { key: FEE_SETTINGS_KEY, emergencyContact });
+  },
+});
+
+/** Save the one school address used for every student. */
+export const setSchoolLocation = mutation({
+  args: { schoolLocation: v.union(locationValidator, v.null()) },
+  handler: async (ctx, { schoolLocation }) => {
+    await requireAdmin(ctx);
+    const location = cleanLocation("schoolLocation", schoolLocation);
+    const existing = await getFeeSettings(ctx);
+    if (existing) await ctx.db.patch("feeSettings", existing._id, { schoolLocation: location });
+    else await ctx.db.insert("feeSettings", { key: FEE_SETTINGS_KEY, schoolLocation: location });
   },
 });
 

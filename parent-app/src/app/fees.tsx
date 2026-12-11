@@ -2,7 +2,6 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { ErrorBoundaryProps } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery } from 'convex/react';
 import { ParentError } from '@/components/parent-error';
 import { ScreenHeader } from '@/components/screen-header';
 import { ScreenLoader } from '@/components/screen-loader';
@@ -10,7 +9,7 @@ import { floatingShadow, radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import { useParentQuery } from '@/lib/use-parent-query';
-import { formatFee, formatPaidOn, monthName, schoolYearMonth } from '@/lib/school';
+import { formatFee, formatPaidOn, monthName, outstandingCharges, schoolYearMonth } from '@/lib/school';
 
 type Charge = {
   year: number;
@@ -31,9 +30,11 @@ export default function FeesScreen() {
   const fees = useParentQuery(api.parent.fees.mine);
   const now = schoolYearMonth();
   const current = fees?.charges.find((charge) => charge.year === now.year && charge.month === now.month);
-  const earlier = fees?.charges.filter((charge) => !(charge.year === now.year && charge.month === now.month)) ?? [];
-  const paid = current?.status === 'paid';
-  const count = fees?.charges.length ?? 0;
+  const unpaid = fees ? outstandingCharges(fees.charges, now) : [];
+  const paidCharges = (fees?.charges ?? []).filter((charge) => charge.status === 'paid');
+  const outstanding = unpaid.reduce((sum, charge) => sum + charge.amount, 0);
+  const paid = unpaid.length === 0 && current?.status === 'paid';
+  const count = unpaid.length;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface }]} edges={['top', 'bottom']}>
@@ -59,28 +60,40 @@ export default function FeesScreen() {
                   <View style={[styles.badge, { backgroundColor: paid ? 'rgba(255,255,255,0.22)' : 'rgba(251,191,36,0.28)' }]}>
                     <View style={[styles.badgeDot, { backgroundColor: paid ? colors.onPrimary : '#fbbf24' }]} />
                     <Text style={[styles.badgeText, { color: paid ? colors.onPrimary : '#fde68a' }]}>
-                      {!current ? 'NO FEE YET' : paid ? 'PAID' : 'PAYMENT DUE'}
+                      {unpaid.length > 0 ? 'PAYMENT DUE' : !current ? 'NO FEE YET' : 'PAID'}
                     </Text>
                   </View>
                 </View>
                 <Text style={styles.heroKicker}>
-                  {monthName(now.month).toUpperCase()} {now.year} · SCHOOL VAN
+                  {unpaid.length > 0
+                    ? 'OUTSTANDING · SCHOOL VAN'
+                    : `${monthName(now.month).toUpperCase()} ${now.year} · SCHOOL VAN`}
                 </Text>
-                <Text style={styles.heroAmount}>{current ? formatFee(current.amount) : 'No fee yet'}</Text>
+                <Text style={styles.heroAmount}>
+                  {unpaid.length > 0 ? formatFee(outstanding) : current ? formatFee(current.amount) : 'No fee yet'}
+                </Text>
                 <Text style={styles.heroNote}>
-                  {!current
-                    ? 'No transport fee has been added for this month.'
-                    : paid
-                      ? 'Your monthly transport fee is paid.'
-                      : 'Your monthly transport fee is unpaid.'}
+                  {unpaid.length > 1
+                    ? `${unpaid.length} months of transport fees are unpaid.`
+                    : unpaid.length === 1
+                      ? 'Your transport fee is unpaid.'
+                      : current
+                        ? 'Your monthly transport fee is paid.'
+                        : 'No transport fee has been added for this month.'}
                 </Text>
                 <View style={styles.heroRule} />
                 <View style={styles.dueRow}>
-                  <Text style={styles.dueLabel}>{paid && current?.paidAt ? 'Paid on' : 'Due date'}</Text>
+                  <Text style={styles.dueLabel}>
+                    {unpaid.length > 1 ? 'Unpaid months' : paid && current?.paidAt ? 'Paid on' : 'Due date'}
+                  </Text>
                   <View style={styles.dueValue}>
                     <Ionicons name="calendar-outline" size={15} color={colors.onPrimary} />
                     <Text style={styles.dueText}>
-                      {paid && current?.paidAt ? formatPaidOn(current.paidAt) : `${shortMonth(now.month)} ${now.year}`}
+                      {unpaid.length > 1
+                        ? String(unpaid.length)
+                        : paid && current?.paidAt
+                          ? formatPaidOn(current.paidAt)
+                          : `${shortMonth(unpaid[0]?.month ?? now.month)} ${unpaid[0]?.year ?? now.year}`}
                     </Text>
                   </View>
                 </View>
@@ -95,33 +108,40 @@ export default function FeesScreen() {
                 <View style={styles.panelHead}>
                   <View style={styles.panelTitles}>
                     <Text style={[styles.overview, { color: colors.textMuted }]}>FEES OVERVIEW</Text>
-                    <Text style={[styles.ledgerTitle, { color: colors.text }]}>Fee ledger</Text>
+                    <Text style={[styles.ledgerTitle, { color: colors.text }]}>Outstanding dues</Text>
                   </View>
                   <View style={[styles.count, { backgroundColor: colors.surface }]}>
                     <Text style={[styles.countText, { color: colors.textMuted }]}>
-                      {count} {count === 1 ? 'fee' : 'fees'}
+                      {count} {count === 1 ? 'month' : 'months'}
                     </Text>
                   </View>
                 </View>
                 <Text style={[styles.panelHint, { color: colors.textMuted }]}>
-                  Monthly school transport fees and their current status.
+                  Every unpaid month is included in the total above.
                 </Text>
 
-                {current ? <ChargeRow charge={current} /> : null}
-                {earlier.map((charge) => (
-                  <ChargeRow key={`${charge.year}-${charge.month}`} charge={charge} />
-                ))}
-                {earlier.length === 0 ? (
+                {[...unpaid]
+                  .sort((a, b) => a.year - b.year || a.month - b.month)
+                  .map((charge) => (
+                    <ChargeRow key={`${charge.year}-${charge.month}`} charge={charge} />
+                  ))}
+                {unpaid.length === 0 ? (
                   <View style={[styles.empty, { borderColor: colors.border }]}>
                     <View style={[styles.emptyIcon, { backgroundColor: colors.successSoft }]}>
                       <Ionicons name="checkmark" size={16} color={colors.success} />
                     </View>
-                    <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                      {current ? 'No earlier fees yet' : 'No fees yet'}
+                    <Text style={[styles.emptyTitle, { color: colors.text }]}>No outstanding dues</Text>
+                    <Text style={[styles.emptyHint, { color: colors.textMuted }]}>
+                      {paidCharges.length > 0 ? 'Paid months stay in the list below.' : 'Nothing is due right now.'}
                     </Text>
-                    <Text style={[styles.emptyHint, { color: colors.textMuted }]}>Past months will appear here.</Text>
                   </View>
                 ) : null}
+                {paidCharges.length > 0 ? (
+                  <Text style={[styles.paidHeading, { color: colors.text }]}>Paid</Text>
+                ) : null}
+                {paidCharges.map((charge) => (
+                  <ChargeRow key={`paid-${charge.year}-${charge.month}`} charge={charge} />
+                ))}
               </View>
             </>
           )}
@@ -193,6 +213,7 @@ const styles = StyleSheet.create({
   count: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
   countText: { fontSize: 12, fontWeight: '700' },
   panelHint: { fontSize: 14, lineHeight: 20, marginTop: -4 },
+  paidHeading: { fontSize: 16, fontWeight: '800', marginTop: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderRadius: 16, padding: spacing.md },
   rowIcon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rowCopy: { flex: 1 },

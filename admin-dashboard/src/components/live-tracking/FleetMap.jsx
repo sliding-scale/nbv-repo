@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Map, useMap } from '@vis.gl/react-google-maps'
+import { AdvancedMarker, Map, useMap } from '@vis.gl/react-google-maps'
 import { Maximize } from 'lucide-react'
 import { DEFAULT_MAP_CENTER, GOOGLE_MAPS_MAP_ID } from '../../config/maps'
 import OsmFleetMap from '../maps/OsmFleetMap'
@@ -80,12 +80,28 @@ function Legend() {
       <span className="inline-flex items-center gap-1.5">
         <span className="size-2.5 rounded-full bg-slate-400 opacity-50" /> GPS stale
       </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full bg-green-600" /> Student residence
+      </span>
     </div>
   )
 }
 
+function DropoffMarker({ dropoff }) {
+  return (
+    <AdvancedMarker position={{ lat: dropoff.lat, lng: dropoff.lng }} title={dropoff.name} zIndex={50}>
+      <div className="flex flex-col items-center">
+        <div className="mb-1 max-w-40 truncate rounded bg-white/95 px-1.5 py-0.5 text-[0.68rem] font-semibold text-slate-800 shadow">
+          {dropoff.name}
+        </div>
+        <span className="size-3.5 rounded-full border-2 border-white bg-green-600 shadow" />
+      </div>
+    </AdvancedMarker>
+  )
+}
+
 /** Google map with every located active van. Clicking a van calls onSelectVehicle(vehicle). */
-function GoogleFleetMap({ vehicles, vehiclesById, highlightedId, focus, onSelectVehicle }) {
+function GoogleFleetMap({ vehicles, vehiclesById, highlightedId, focus, onSelectVehicle, dropoffs = [] }) {
   return (
     <div className="relative h-full overflow-hidden rounded-xl border border-slate-200">
       <Map
@@ -100,6 +116,9 @@ function GoogleFleetMap({ vehicles, vehiclesById, highlightedId, focus, onSelect
       >
         {vehicles.map((v) => (
           <VehicleMarker key={v.id} vehicle={v} highlighted={v.id === highlightedId} onClick={onSelectVehicle} />
+        ))}
+        {dropoffs.map((dropoff) => (
+          <DropoffMarker key={dropoff.id} dropoff={dropoff} />
         ))}
         <FitOnFirstLoad vehicles={vehicles} />
         <FocusVehicle focus={focus} vehiclesById={vehiclesById} />

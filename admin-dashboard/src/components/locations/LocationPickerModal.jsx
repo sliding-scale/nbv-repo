@@ -1,11 +1,11 @@
-import { useState } from 'react'
-import { useMapsLibrary } from '@vis.gl/react-google-maps'
+import { useRef, useState } from 'react'
 import Button from '../common/Button'
 import FormField from '../common/FormField'
 import Modal from '../common/Modal'
 import { inputClass } from '../common/inputClass'
 import { DEFAULT_MAP_CENTER, hasMapsKey } from '../../config/maps'
 import { useGoogleMapsFailed } from '../../providers/MapsProvider'
+import { asLatLng, forwardPoint, reverseAddress } from './geocode'
 import PinMap from './PinMap'
 import PlaceSearch from './PlaceSearch'
 
@@ -13,61 +13,33 @@ const EMPTY = { label: '', address: '', lat: null, lng: null, placeId: null, not
 
 const hasCoords = (d) => Number.isFinite(d.lat) && Number.isFinite(d.lng)
 
-/** Google Maps editor: search an address, then fine-tune by dragging the pin or clicking the map. */
-function MapEditor({ draft, setDraft }) {
-  const geocoding = useMapsLibrary('geocoding')
+/** Google Maps editor: search an address, or click the map. Both update the pin and the address. */
+function MapEditor({ draft, onMove, onPlace }) {
   const position = hasCoords(draft) ? { lat: draft.lat, lng: draft.lng } : null
-
-  const movePin = async (latLng) => {
-    setDraft((d) => ({ ...d, ...latLng, placeId: null }))
-    if (!geocoding) return
-    try {
-      const { results } = await new geocoding.Geocoder().geocode({ location: latLng })
-      if (results[0]) setDraft((d) => ({ ...d, address: results[0].formatted_address }))
-    } catch {
-      // Geocoding API not enabled or no result: keep the coordinates, admin can type the address.
-    }
-  }
 
   return (
     <div className="space-y-3">
-      <PlaceSearch
-        biasTo={DEFAULT_MAP_CENTER}
-        onSelect={(place) =>
-          setDraft((d) => ({
-            ...d,
-            address: place.address,
-            lat: place.lat,
-            lng: place.lng,
-            placeId: place.placeId,
-            label: d.label || place.name,
-          }))
-        }
-      />
-      <PinMap position={position} onMove={movePin} className="h-72" />
+      <PlaceSearch biasTo={DEFAULT_MAP_CENTER} onSelect={onPlace} />
+      <PinMap position={position} onMove={onMove} className="h-72" />
       <p className="text-xs text-slate-500">
         {position
-          ? `Pinned at ${draft.lat.toFixed(5)}, ${draft.lng.toFixed(5)}. Drag the pin or click the map to adjust.`
-          : 'Search for an address, or click the map to drop a pin.'}
+          ? `Pinned at ${draft.lat.toFixed(5)}, ${draft.lng.toFixed(5)}. Click the map to fill the address, or type an address to move the pin.`
+          : 'Search for an address, click the map, or type an address below.'}
       </p>
     </div>
   )
 }
 
-/** OpenStreetMap pin when Google search and geocoding are unavailable. The address is typed below. */
-function BackupEditor({ draft, setDraft }) {
+/** OpenStreetMap pin when Google search is unavailable. Clicking and typing still stay in sync. */
+function BackupEditor({ draft, onMove }) {
   const position = hasCoords(draft) ? { lat: draft.lat, lng: draft.lng } : null
   return (
     <div className="space-y-3">
-      <PinMap
-        position={position}
-        onMove={(latLng) => setDraft((d) => ({ ...d, ...latLng, placeId: null }))}
-        className="h-72"
-      />
+      <PinMap position={position} onMove={onMove} className="h-72" />
       <p className="text-xs text-slate-500">
         {position
-          ? `Pinned at ${draft.lat.toFixed(5)}, ${draft.lng.toFixed(5)}. Drag the pin or click the map to adjust, then type the address below.`
-          : 'Click the map to drop a pin, then type the address below. Address search needs Google Maps.'}
+          ? `Pinned at ${draft.lat.toFixed(5)}, ${draft.lng.toFixed(5)}. Click the map to fill the address, or type an address to move the pin.`
+          : 'Click the map to drop a pin, or type an address below.'}
       </p>
     </div>
   )
@@ -80,6 +52,47 @@ function BackupEditor({ draft, setDraft }) {
 export default function LocationPickerModal({ title, initial, savedLocations = [], onSave, onClose }) {
   const [draft, setDraft] = useState(initial ?? EMPTY)
   const [error, setError] = useState('')
+  const lookup = useRef(0)
+  const timer = useRef(null)
+
+  const placePin = (raw) => {
+    const latLng = asLatLng(raw)
+    if (!latLng) return
+    clearTimeout(timer.current)
+    const token = ++lookup.current
+    setDraft((d) => ({ ...d, ...latLng, placeId: null }))
+    setError('')
+    reverseAddress(latLng).then((address) => {
+      if (address && token === lookup.current) setDraft((d) => ({ ...d, address }))
+    })
+  }
+
+  const typeAddress = (value) => {
+    setDraft((d) => ({ ...d, address: value, placeId: null }))
+    setError('')
+    clearTimeout(timer.current)
+    const token = ++lookup.current
+    timer.current = setTimeout(async () => {
+      if (value.trim().length < 4) return
+      const point = await forwardPoint(value.trim())
+      if (!point || token !== lookup.current) return
+      setDraft((d) => (d.address === value ? { ...d, lat: point.lat, lng: point.lng } : d))
+    }, 600)
+  }
+
+  const choosePlace = (place) => {
+    clearTimeout(timer.current)
+    lookup.current += 1
+    setDraft((d) => ({
+      ...d,
+      address: place.address,
+      lat: place.lat,
+      lng: place.lng,
+      placeId: place.placeId,
+      label: d.label || place.name,
+    }))
+    setError('')
+  }
 
   const update = (field) => (e) => setDraft((d) => ({ ...d, [field]: e.target.value }))
 
@@ -117,7 +130,11 @@ export default function LocationPickerModal({ title, initial, savedLocations = [
               value=""
               onChange={(e) => {
                 const picked = savedLocations[Number(e.target.value)]
-                if (picked) setDraft({ ...EMPTY, ...picked.location })
+                if (picked) {
+                  clearTimeout(timer.current)
+                  lookup.current += 1
+                  setDraft({ ...EMPTY, ...picked.location })
+                }
                 setError('')
               }}
             >
@@ -132,10 +149,10 @@ export default function LocationPickerModal({ title, initial, savedLocations = [
           </FormField>
         )}
 
-        <Editor draft={draft} setDraft={setDraft} />
+        <Editor draft={draft} onMove={placePin} onPlace={choosePlace} />
 
-        <FormField label="Address" htmlFor="loc-address" required hint="Filled from the search. You can add details such as a house number.">
-          <input id="loc-address" className={inputClass(error && !draft.address.trim())} value={draft.address} onChange={update('address')} placeholder="House 12, Street 4, Model Town, Lahore" />
+        <FormField label="Address" htmlFor="loc-address" required hint="Filled when you click the map. Typing an address here moves the pin.">
+          <input id="loc-address" className={inputClass(error && !draft.address.trim())} value={draft.address} onChange={(e) => typeAddress(e.target.value)} placeholder="House 12, Street 4, Model Town, Lahore" />
         </FormField>
 
         <div className="grid gap-3 sm:grid-cols-2">

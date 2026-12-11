@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { Marker, useMap } from 'react-leaflet'
+import L from 'leaflet'
 import { Maximize } from 'lucide-react'
 import { DEFAULT_MAP_CENTER } from '../../config/maps'
 import { useSpeedLimit } from '../../hooks/useSpeedLimit'
 import { isSpeeding, movementStateFor, movementStates, positionOf } from '../../utils/liveTracking'
 import OsmCanvas from './OsmCanvas'
-import { dotIcon, toLatLng } from './osm'
+import { dotIcon, escapeHtml, toLatLng } from './osm'
 
 const FOCUS_ZOOM = 16
 
@@ -75,14 +76,30 @@ function VanDot({ vehicle, highlighted, onClick }) {
   )
 }
 
+function residenceIcon(name) {
+  const label = escapeHtml(name)
+  return L.divIcon({
+    className: '',
+    html: `<div style="display:flex;flex-direction:column;align-items:center">
+      <div style="margin-bottom:4px;max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#fff;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:600;color:#1e293b;box-shadow:0 1px 3px rgba(15,23,42,.2)">${label}</div>
+      <span style="display:block;width:14px;height:14px;border-radius:999px;background:#16a34a;border:2px solid #fff;box-shadow:0 1px 4px rgba(15,23,42,.35)"></span>
+    </div>`,
+    iconSize: [160, 36],
+    iconAnchor: [80, 36],
+  })
+}
+
 /** Live vans on OpenStreetMap. Same clicks and camera as the Google fleet map. */
-export default function OsmFleetMap({ vehicles, vehiclesById, highlightedId, focus, onSelectVehicle }) {
+export default function OsmFleetMap({ vehicles, vehiclesById, highlightedId, focus, onSelectVehicle, dropoffs = [] }) {
   const speedLimit = useSpeedLimit()
   return (
     <div className="relative h-full overflow-hidden rounded-xl border border-slate-200">
       <OsmCanvas center={vehicles[0] ? positionOf(vehicles[0]) : DEFAULT_MAP_CENTER} zoom={12}>
         {vehicles.map((vehicle) => (
           <VanDot key={vehicle.id} vehicle={vehicle} highlighted={vehicle.id === highlightedId} onClick={onSelectVehicle} />
+        ))}
+        {dropoffs.map((dropoff) => (
+          <Marker key={dropoff.id} position={toLatLng(dropoff)} icon={residenceIcon(dropoff.name)} title={dropoff.name} />
         ))}
         <FitOnFirstLoad vehicles={vehicles} />
         <FocusVehicle focus={focus} vehiclesById={vehiclesById} />
@@ -96,6 +113,9 @@ export default function OsmFleetMap({ vehicles, vehiclesById, highlightedId, foc
         ))}
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2.5 rounded-full ring-2 ring-red-500" /> Over {speedLimit} km/h
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2.5 rounded-full bg-green-600" /> Student residence
         </span>
       </div>
     </div>

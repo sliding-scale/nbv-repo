@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { useQuery } from 'convex/react'
+import { api } from '@backend/_generated/api'
 import { AdvancedMarker, Map, Pin } from '@vis.gl/react-google-maps'
 import L from 'leaflet'
 import { Marker, useMap as useLeafletMap } from 'react-leaflet'
@@ -12,8 +14,8 @@ import { useStudents } from '../../store/StudentsContext'
 import { Section } from './shared'
 
 const COLORS = {
-  pickup: { background: '#2563eb', border: '#1e40af', label: 'Pickup' },
-  dropoff: { background: '#16a34a', border: '#166534', label: 'Drop-off' },
+  school: { background: '#2563eb', border: '#1e40af', label: 'School address' },
+  residence: { background: '#16a34a', border: '#166534', label: 'Residence address' },
 }
 
 // How many names a shared pin (e.g. the school gate) lists before "+N more".
@@ -25,17 +27,29 @@ const studentLabel = (s) => `${s.fullName} – ${s.gsId}`
  * One pin per place. Students sharing an exact spot (typically the school drop-off)
  * share a pin, so labels don't stack on top of each other.
  */
-function groupStops(students) {
+function groupStops(students, schoolLocation) {
   const groups = new globalThis.Map()
+  if (schoolLocation) {
+    const key = `school:${schoolLocation.lat.toFixed(6)},${schoolLocation.lng.toFixed(6)}`
+    groups.set(key, {
+      key,
+      kind: 'school',
+      position: { lat: schoolLocation.lat, lng: schoolLocation.lng },
+      students,
+    })
+  }
   for (const s of students) {
-    for (const kind of ['pickup', 'dropoff']) {
-      const loc = kind === 'pickup' ? s.pickupLocation : s.dropoffLocation
-      if (!loc) continue
-      const key = `${kind}:${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`
-      const group = groups.get(key) ?? { key, kind, position: { lat: loc.lat, lng: loc.lng }, students: [] }
-      group.students.push(s)
-      groups.set(key, group)
+    const loc = s.dropoffLocation
+    if (!loc) continue
+    const key = `residence:${loc.lat.toFixed(6)},${loc.lng.toFixed(6)}`
+    const group = groups.get(key) ?? {
+      key,
+      kind: 'residence',
+      position: { lat: loc.lat, lng: loc.lng },
+      students: [],
     }
+    group.students.push(s)
+    groups.set(key, group)
   }
   return [...groups.values()]
 }
@@ -133,10 +147,10 @@ function StopLegend({ vehicle, vehiclePoint }) {
   return (
     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full" style={{ background: COLORS.pickup.background }} /> Pickup
+        <span className="size-2.5 rounded-full" style={{ background: COLORS.school.background }} /> School address
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full" style={{ background: COLORS.dropoff.background }} /> Drop-off
+        <span className="size-2.5 rounded-full" style={{ background: COLORS.residence.background }} /> Residence address
       </span>
       {vehiclePoint && (
         <span className="inline-flex items-center gap-1.5">
@@ -204,6 +218,8 @@ function Place({ location, kind }) {
 /** Every student riding this van, with their pickup and drop-off on a map and in a list. */
 export default function StudentStopsSection({ vehicle }) {
   const { students } = useStudents()
+  const settings = useQuery(api.admin.finance.getSettings)
+  const schoolLocation = settings?.schoolLocation ?? null
   const riders = useMemo(
     () =>
       students
@@ -211,13 +227,16 @@ export default function StudentStopsSection({ vehicle }) {
         .sort((a, b) => (a.status === b.status ? a.fullName.localeCompare(b.fullName) : a.status === 'active' ? -1 : 1)),
     [students, vehicle.id],
   )
-  const groups = useMemo(() => groupStops(riders.filter((s) => s.status === 'active')), [riders])
-  const missing = riders.filter((s) => s.status === 'active' && (!s.pickupLocation || !s.dropoffLocation)).length
+  const groups = useMemo(
+    () => groupStops(riders.filter((s) => s.status === 'active'), schoolLocation),
+    [riders, schoolLocation],
+  )
+  const missingResidence = riders.filter((s) => s.status === 'active' && !s.dropoffLocation).length
 
   return (
     <Section
       icon={MapPinned}
-      title="Student pickups & drop-offs"
+      title="School and residence addresses"
       aside={<span className="text-xs text-slate-500">{riders.length} {riders.length === 1 ? 'student' : 'students'}</span>}
     >
       {riders.length === 0 ? (
@@ -225,16 +244,19 @@ export default function StudentStopsSection({ vehicle }) {
       ) : (
         <>
           <StopsMap vehicle={vehicle} groups={groups} />
-          {missing > 0 && (
+          {settings !== undefined && !schoolLocation && (
+            <p className="mb-2 text-xs text-amber-700">The school address is not set. Add it in Settings.</p>
+          )}
+          {missingResidence > 0 && (
             <p className="mb-2 text-xs text-amber-700">
-              {missing} {missing === 1 ? 'student is' : 'students are'} missing a pickup or drop-off location.
+              {missingResidence} {missingResidence === 1 ? 'student is' : 'students are'} missing a residence address.
             </p>
           )}
           <div className="overflow-hidden rounded-lg border border-slate-200">
             <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)] gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[0.7rem] font-semibold tracking-wide text-slate-500 uppercase sm:grid">
               <span>Student</span>
-              <span>Pickup</span>
-              <span>Drop-off</span>
+              <span>School address</span>
+              <span>Residence address</span>
             </div>
             <ul className="divide-y divide-slate-100">
               {riders.map((s) => (
@@ -252,10 +274,10 @@ export default function StudentStopsSection({ vehicle }) {
                     </div>
                   </div>
                   <div className="min-w-0">
-                    <Place location={s.pickupLocation} kind="pickup" />
+                    <Place location={schoolLocation} kind="school" />
                   </div>
                   <div className="min-w-0">
-                    <Place location={s.dropoffLocation} kind="dropoff" />
+                    <Place location={s.dropoffLocation} kind="residence" />
                   </div>
                 </li>
               ))}

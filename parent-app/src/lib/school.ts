@@ -47,6 +47,18 @@ export function formatFee(amount: number) {
   return `Rs ${amount.toLocaleString('en-US')}`;
 }
 
+/** Unpaid charges for this school month and every earlier month. */
+export function outstandingCharges<T extends { year: number; month: number; status: string }>(
+  charges: T[],
+  now: { year: number; month: number },
+) {
+  return charges.filter(
+    (charge) =>
+      charge.status !== 'paid' &&
+      (charge.year < now.year || (charge.year === now.year && charge.month <= now.month)),
+  );
+}
+
 /** "18 Nov 2026" in the school timezone. */
 export function formatPaidOn(ms: number) {
   return new Intl.DateTimeFormat('en-GB', {
