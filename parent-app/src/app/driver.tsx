@@ -104,8 +104,6 @@ export default function DriverScreen() {
                 </View>
               </Pressable>
 
-              <EmergencyContact name={details.emergencyContact?.name ?? ''} phone={details.emergencyContact?.phone ?? ''} />
-
               <View style={styles.section}>
                 <View style={styles.sectionLabel}>
                   <Ionicons name="bus" size={16} color={colors.primary} />
@@ -142,6 +140,8 @@ export default function DriverScreen() {
                   ) : null}
                 </View>
               </View>
+
+              <EmergencyContact name={details.emergencyContact?.name ?? ''} phone={details.emergencyContact?.phone ?? ''} />
 
               <View style={styles.footer}>
                 <Ionicons name="shield-checkmark-outline" size={14} color={colors.textMuted} />
