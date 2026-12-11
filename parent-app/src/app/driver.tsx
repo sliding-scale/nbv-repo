@@ -46,7 +46,10 @@ export default function DriverScreen() {
           {!details.child ? (
             <Empty icon="people" title="No child linked yet" message="Your child's school hasn't linked your child to your account yet." />
           ) : !details.van ? (
-            <Empty icon="bus" title="No van assigned yet" message="Your child doesn't have a school van assigned yet." />
+            <>
+              <Empty icon="bus" title="No van assigned yet" message="Your child doesn't have a school van assigned yet." />
+              <EmergencyContact name={details.emergencyContact?.name ?? ''} phone={details.emergencyContact?.phone ?? ''} />
+            </>
           ) : (
             <>
               <View style={[styles.hero, { backgroundColor: colors.primary }]}>
@@ -101,6 +104,8 @@ export default function DriverScreen() {
                 </View>
               </Pressable>
 
+              <EmergencyContact name={details.emergencyContact?.name ?? ''} phone={details.emergencyContact?.phone ?? ''} />
+
               <View style={styles.section}>
                 <View style={styles.sectionLabel}>
                   <Ionicons name="bus" size={16} color={colors.primary} />
@@ -148,6 +153,43 @@ export default function DriverScreen() {
         </ScrollView>
       )}
     </SafeAreaView>
+  );
+}
+
+function EmergencyContact({ name, phone }: { name: string; phone: string }) {
+  const colors = useTheme();
+  const contactName = name.trim();
+  const contactPhone = phone.trim();
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionLabel}>
+        <Ionicons name="alert-circle" size={16} color={colors.danger} />
+        <Text style={[styles.sectionKicker, { color: colors.danger }]}>EMERGENCY</Text>
+      </View>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>Emergency contact</Text>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={contactPhone ? `Call emergency contact ${contactName || contactPhone}` : 'No emergency contact yet'}
+        disabled={!contactPhone}
+        onPress={() => callDriver(contactPhone)}
+        style={({ pressed }) => [
+          styles.phoneCard,
+          floatingShadow,
+          { backgroundColor: colors.background, opacity: pressed && contactPhone ? 0.94 : 1 },
+        ]}
+      >
+        <View style={[styles.phoneIcon, { backgroundColor: colors.dangerSoft }]}>
+          <Ionicons name="call" size={18} color={colors.danger} />
+        </View>
+        <View style={styles.phoneCopy}>
+          <Text style={[styles.fieldLabel, { color: colors.textMuted }]}>EMERGENCY CONTACT</Text>
+          <Text style={[styles.phoneNumber, { color: colors.text }]}>{contactName || 'Not added yet'}</Text>
+          <Text style={[styles.emergencyPhone, { color: contactPhone ? colors.danger : colors.textMuted }]}>
+            {contactPhone || 'The school has not added a number'}
+          </Text>
+        </View>
+      </Pressable>
+    </View>
   );
 }
 
@@ -227,6 +269,7 @@ const styles = StyleSheet.create({
   phoneIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   phoneCopy: { flex: 1, gap: 2 },
   phoneNumber: { fontSize: 16, fontWeight: '700' },
+  emergencyPhone: { fontSize: 14, fontWeight: '700', marginTop: 2 },
   section: { gap: spacing.sm },
   sectionLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sectionKicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.7 },

@@ -4,7 +4,6 @@ import type { ErrorBoundaryProps } from 'expo-router';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useQuery } from 'convex/react';
 import { BrandMark } from '@/components/brand-mark';
 import { ParentError } from '@/components/parent-error';
 import { SettingsSheet } from '@/components/settings/settings-sheet';
@@ -12,7 +11,7 @@ import { floatingShadow, radius, spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import { useParentQuery } from '@/lib/use-parent-query';
-import { firstName, formatFee, greeting, monthName, schoolYearMonth } from '@/lib/school';
+import { firstName, formatFee, greeting, monthName, outstandingCharges, schoolYearMonth } from '@/lib/school';
 import type { VanState } from '@/lib/tracking';
 
 function rideCopy(state: VanState['state'] | undefined) {
@@ -46,10 +45,12 @@ export default function HomeScreen() {
   const tracking = useParentQuery(api.parent.tracking.myVan);
 
   const name = me ? firstName(me.fullName) : '';
-  const { year, month } = schoolYearMonth();
-  const monthLabel = monthName(month);
-  const current = fees?.charges.find((charge) => charge.year === year && charge.month === month);
-  const paid = current?.status === 'paid';
+  const now = schoolYearMonth();
+  const monthLabel = monthName(now.month);
+  const current = fees?.charges.find((charge) => charge.year === now.year && charge.month === now.month);
+  const unpaid = fees ? outstandingCharges(fees.charges, now) : [];
+  const outstanding = unpaid.reduce((sum, charge) => sum + charge.amount, 0);
+  const paid = current?.status === 'paid' && unpaid.length === 0;
   const ride = rideCopy(tracking?.van.state);
   const driverName = driver?.van?.driverName?.trim() || 'Not added yet';
 
@@ -57,24 +58,30 @@ export default function HomeScreen() {
     ? 'Checking this month'
     : !fees.childName
       ? 'No child linked'
-      : !current
-        ? 'No fee this month'
+      : unpaid.length > 0
+        ? 'Payment is due'
         : paid
           ? 'Payment received'
-          : 'Payment is due';
+          : 'No fee this month';
   const feeDetail = !fees
     ? 'Loading the van fee'
     : !fees.childName
       ? 'Ask the school to link your child'
-      : !current
-        ? 'Nothing to pay yet'
+      : unpaid.length > 0
+        ? `${formatFee(outstanding)} outstanding`
         : paid
-          ? `${formatFee(current.amount)} paid`
-          : `${formatFee(current.amount)} outstanding`;
-  const feeAction = current && 'View fees';
-  const feeAmount = current ? formatFee(current.amount) : '—';
-  const feeStatus = !fees ? 'Checking' : !current ? 'No fee yet' : paid ? 'paid' : 'unpaid';
-  const feeTone = paid ? colors.success : current ? colors.danger : colors.textMuted;
+          ? `${formatFee(current?.amount ?? 0)} paid`
+          : 'Nothing to pay yet';
+  const feeAction = fees?.childName ? 'View fees' : '';
+  const feeAmount = unpaid.length > 0 ? formatFee(outstanding) : current ? formatFee(current.amount) : '—';
+  const feeStatus = !fees ? 'Checking' : unpaid.length > 0 ? 'unpaid' : paid ? 'paid' : 'No fee yet';
+  const feeTone = unpaid.length > 0 ? colors.danger : paid ? colors.success : colors.textMuted;
+  const feeCaption =
+    unpaid.length > 1
+      ? `${unpaid.length} months · unpaid`
+      : unpaid.length === 1
+        ? `${monthName(unpaid[0].month)} · unpaid`
+        : `${monthLabel} · ${feeStatus}`;
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.surface }]} edges={['top', 'bottom']}>
@@ -112,7 +119,9 @@ export default function HomeScreen() {
               <Ionicons name="school" size={22} color={colors.onPrimary} />
             </View>
             <View style={styles.feeCopy}>
-              <Text style={styles.feeKicker}>VAN FEE · {monthLabel.toUpperCase()}</Text>
+              <Text style={styles.feeKicker}>
+                {unpaid.length > 0 ? 'VAN FEE · OUTSTANDING' : `VAN FEE · ${monthLabel.toUpperCase()}`}
+              </Text>
               <Text style={styles.feeTitle}>{feeTitle}</Text>
               <Text style={styles.feeDetail}>{feeDetail}</Text>
             </View>
@@ -196,12 +205,12 @@ export default function HomeScreen() {
           <View style={styles.gridItem}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Fee status, ${feeAmount}, ${monthLabel} ${feeStatus}`}
+              accessibilityLabel={`Fee status, ${feeAmount}, ${feeCaption}`}
               onPress={() => router.push('/fees')}
               style={({ pressed }) => [styles.infoCard, floatingShadow, { backgroundColor: colors.background, opacity: pressed ? 0.94 : 1 }]}
             >
-              <View style={[styles.infoIcon, { backgroundColor: current && !paid ? colors.dangerSoft : colors.primarySoft }]}>
-                <Ionicons name="card" size={18} color={current && !paid ? colors.danger : colors.primary} />
+              <View style={[styles.infoIcon, { backgroundColor: unpaid.length > 0 ? colors.dangerSoft : colors.primarySoft }]}>
+                <Ionicons name="card" size={18} color={unpaid.length > 0 ? colors.danger : colors.primary} />
               </View>
               <Text style={[styles.infoLabel, { color: colors.textMuted }]}>FEE OVERVIEW</Text>
               <Text style={[styles.infoTitle, { color: feeTone }]} numberOfLines={1}>
@@ -210,7 +219,7 @@ export default function HomeScreen() {
               <View style={styles.infoLink}>
                 <View style={[styles.statusDot, { backgroundColor: feeTone }]} />
                 <Text style={[styles.infoLinkText, { color: colors.textMuted }]}>
-                  {monthLabel} · {feeStatus}
+                  {feeCaption}
                 </Text>
               </View>
             </Pressable>
@@ -228,8 +237,8 @@ export default function HomeScreen() {
   );
 }
 
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return <ParentError retry={retry} />;
-}
 }
 
 const styles = StyleSheet.create({

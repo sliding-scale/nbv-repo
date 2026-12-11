@@ -4,6 +4,7 @@ import FleetMap from '../components/live-tracking/FleetMap'
 import LiveVehicleList from '../components/live-tracking/LiveVehicleList'
 import VehicleDetailsModal from '../components/vehicle-details/VehicleDetailsModal'
 import useNow from '../hooks/useNow'
+import { useStudents } from '../store/StudentsContext'
 import { useVehicles } from '../store/VehiclesContext'
 import { indexById } from '../utils/dashboard'
 import { hasPosition, isActiveVehicle, movementStateFor } from '../utils/liveTracking'
@@ -15,6 +16,7 @@ import { hasPosition, isActiveVehicle, movementStateFor } from '../utils/liveTra
 export default function LiveTrackingPage() {
   useNow(30_000) // keeps "x min ago" labels fresh
   const { vehicles } = useVehicles()
+  const { students } = useStudents()
   const vehiclesById = useMemo(() => indexById(vehicles), [vehicles])
   const active = useMemo(() => vehicles.filter(isActiveVehicle), [vehicles])
   const onMap = useMemo(() => active.filter(hasPosition), [active])
@@ -22,7 +24,29 @@ export default function LiveTrackingPage() {
   const [detailsId, setDetailsId] = useState(null)
   const [highlightedId, setHighlightedId] = useState(null)
   const [focus, setFocus] = useState(null) // { id, at } — a new object re-focuses even the same van
+  const [dropoffVanIds, setDropoffVanIds] = useState(() => new Set())
   const detailsVehicle = vehiclesById[detailsId]
+  const dropoffs = useMemo(
+    () =>
+      students
+        .filter((student) => student.status === 'active' && dropoffVanIds.has(student.vehicleId) && student.dropoffLocation)
+        .map((student) => ({
+          id: student.id,
+          name: student.fullName,
+          lat: student.dropoffLocation.lat,
+          lng: student.dropoffLocation.lng,
+        })),
+    [students, dropoffVanIds],
+  )
+
+  const toggleDropoff = (id, on) => {
+    setDropoffVanIds((current) => {
+      const next = new Set(current)
+      if (on) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
   const moving = onMap.filter((v) => movementStateFor(v) === 'moving').length
   const unlocated = active.length - onMap.length
@@ -57,6 +81,7 @@ export default function LiveTrackingPage() {
             highlightedId={highlightedId}
             focus={focus}
             onSelectVehicle={openDetails}
+            dropoffs={dropoffs}
           />
         </div>
         <div className="h-[420px] lg:h-full">
@@ -65,6 +90,8 @@ export default function LiveTrackingPage() {
             highlightedId={highlightedId}
             onLocate={locate}
             onOpenDetails={openDetails}
+            dropoffVanIds={dropoffVanIds}
+            onToggleDropoff={toggleDropoff}
           />
         </div>
       </div>

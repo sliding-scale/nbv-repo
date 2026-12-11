@@ -4,6 +4,7 @@
  *   useQuery(api.parent.driver.details)
  */
 import { query } from "../_generated/server";
+import { getFeeSettings } from "../lib/finance";
 import { requireActiveParent } from "./access";
 import { findActiveChild } from "./child";
 
@@ -15,6 +16,7 @@ export const details = query({
     if (!child) return { child: null, van: null };
 
     const vehicle = child.vehicleId ? await ctx.db.get(child.vehicleId) : null;
+    const settings = await getFeeSettings(ctx);
     return {
       child: { fullName: child.fullName, grade: child.grade },
       van: vehicle
@@ -26,6 +28,7 @@ export const details = query({
             driverPhone: vehicle.driverPhone ?? "",
           }
         : null,
+      emergencyContact: settings?.emergencyContact ?? { name: "", phone: "" },
     };
   },
 });

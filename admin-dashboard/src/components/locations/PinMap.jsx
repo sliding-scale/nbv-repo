@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { AdvancedMarker, Map, Pin, useMap } from '@vis.gl/react-google-maps'
 import { DEFAULT_MAP_CENTER, GOOGLE_MAPS_MAP_ID } from '../../config/maps'
+import { asLatLng } from './geocode'
 import OsmPinMap from '../maps/OsmPinMap'
 import { withMapFallback } from '../maps/withMapFallback'
 
@@ -30,13 +31,27 @@ function GooglePinMap({ position, onMove, className = 'h-64' }) {
         disableDefaultUI
         zoomControl
         clickableIcons={false}
-        onClick={editable ? (e) => e.detail.latLng && onMove(e.detail.latLng) : undefined}
+        onClick={
+          editable
+            ? (e) => {
+                const point = asLatLng(e.detail.latLng)
+                if (point) onMove(point)
+              }
+            : undefined
+        }
       >
         {position && (
           <AdvancedMarker
             position={position}
             draggable={editable}
-            onDragEnd={editable ? (e) => e.latLng && onMove({ lat: e.latLng.lat(), lng: e.latLng.lng() }) : undefined}
+            onDragEnd={
+              editable
+                ? (e) => {
+                    const point = asLatLng(e.latLng)
+                    if (point) onMove(point)
+                  }
+                : undefined
+            }
           >
             <Pin background="#2563eb" borderColor="#1e40af" glyphColor="#fff" />
           </AdvancedMarker>

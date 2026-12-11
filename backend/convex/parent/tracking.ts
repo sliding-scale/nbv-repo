@@ -1,6 +1,6 @@
 /**
- * Live location of the signed-in parent's child's van, plus the child's own pickup and
- * drop-off points.
+ * Live location of the signed-in parent's child's van, plus the school address and
+ * the child's residence.
  *
  *   useQuery(api.parent.tracking.myVan)  →  { van, stops }
  *
@@ -9,11 +9,12 @@
  * on its own each time tracker ingestion writes new telemetry, and switches off as soon as the
  * school switch is off, the schedule closes, or this van's parent tracking is off.
  *
- * `stops` are the child's pickup/drop-off places set by the school (Students page). They're the
- * parent's own child's data, not the van's location, so they're returned even when tracking is off.
+ * `stops.pickup` is the school address from Settings. `stops.dropoff` is this child's residence.
+ * Both are returned even when tracking is off.
  */
 import { v } from "convex/values";
 import { query } from "../_generated/server";
+import { getFeeSettings } from "../lib/finance";
 import { getTrackingSchedule } from "../lib/trackingSchedule";
 import type { Location } from "../lib/validators";
 import { requireActiveParent } from "./access";
@@ -57,7 +58,11 @@ export const myVan = query({
     const parent = await requireActiveParent(ctx);
     const child = await findActiveChild(ctx, parent._id);
 
-    const stops = { pickup: toStop(child?.pickupLocation ?? null), dropoff: toStop(child?.dropoffLocation ?? null) };
+    const settings = await getFeeSettings(ctx);
+    const stops = {
+      pickup: toStop(settings?.schoolLocation ?? null),
+      dropoff: toStop(child?.dropoffLocation ?? null),
+    };
     const result = (van: (typeof myVanValidator.type)["van"]) => ({ van, stops });
 
     if (!child) return result({ state: "no_child" });

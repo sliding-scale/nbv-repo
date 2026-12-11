@@ -1,4 +1,6 @@
+import { useQuery } from 'convex/react'
 import { Eye, MapPin, Pencil, UserCheck, UserX } from 'lucide-react'
+import { api } from '@backend/_generated/api'
 import Badge from '../common/Badge'
 
 const th =
@@ -25,6 +27,8 @@ function LocationCell({ location }) {
 }
 
 export default function StudentsTable({ students, parentsById, vehiclesById, onView, onEdit, onToggleStatus }) {
+  const settings = useQuery(api.admin.finance.getSettings)
+  const schoolLocation = settings?.schoolLocation ?? null
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
@@ -33,8 +37,8 @@ export default function StudentsTable({ students, parentsById, vehiclesById, onV
             <th className={th}>Student</th>
             <th className={th}>Parents / guardians</th>
             <th className={th}>Vehicle</th>
-            <th className={th}>Pickup</th>
-            <th className={th}>Drop-off</th>
+            <th className={th}>School address</th>
+            <th className={th}>Residence address</th>
             <th className={th}>Status</th>
             <th className={`${th} text-right`}>Actions</th>
           </tr>
@@ -67,7 +71,7 @@ export default function StudentsTable({ students, parentsById, vehiclesById, onV
                   {vehicle ? <span className="text-slate-900">{vehicle.name}</span> : muted}
                 </td>
                 <td className={td}>
-                  <LocationCell location={s.pickupLocation} />
+                  <LocationCell location={schoolLocation} />
                 </td>
                 <td className={td}>
                   <LocationCell location={s.dropoffLocation} />

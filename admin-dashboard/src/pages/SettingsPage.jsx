@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from 'convex/react'
 import { api } from '@backend/_generated/api'
 import Button from '../components/common/Button'
@@ -6,12 +6,19 @@ import Card from '../components/common/Card'
 import FormField from '../components/common/FormField'
 import PageHeading from '../components/common/PageHeading'
 import Toggle from '../components/common/Toggle'
+import LocationField from '../components/locations/LocationField'
 import { inputClass } from '../components/common/inputClass'
+import { useStudents } from '../store/StudentsContext'
 import { readMutationError } from '../utils/errors'
+import { collectSavedLocations } from '../utils/students'
 
 export default function SettingsPage() {
   const settings = useQuery(api.admin.finance.getSettings)
   const setSpeedLimit = useMutation(api.admin.finance.setSpeedLimit)
+  const saveSchoolLocation = useMutation(api.admin.finance.setSchoolLocation)
+  const saveEmergencyContact = useMutation(api.admin.finance.setEmergencyContact)
+  const { students } = useStudents()
+  const savedLocations = useMemo(() => collectSavedLocations(students), [students])
   const schedule = useQuery(api.admin.trackingSchedule.get)
   const saveSchedule = useMutation(api.admin.trackingSchedule.save)
   const refreshSchedule = useMutation(api.admin.trackingSchedule.refresh)
@@ -30,6 +37,17 @@ export default function SettingsPage() {
   const [scheduleError, setScheduleError] = useState(null)
   const [savingSchedule, setSavingSchedule] = useState(false)
   const [scheduleSaved, setScheduleSaved] = useState(false)
+  const [schoolLocation, setSchoolLocation] = useState(null)
+  const [schoolReady, setSchoolReady] = useState(false)
+  const [schoolError, setSchoolError] = useState(null)
+  const [savingSchool, setSavingSchool] = useState(false)
+  const [schoolSaved, setSchoolSaved] = useState(false)
+  const [emergencyName, setEmergencyName] = useState('')
+  const [emergencyPhone, setEmergencyPhone] = useState('')
+  const [emergencyReady, setEmergencyReady] = useState(false)
+  const [emergencyError, setEmergencyError] = useState(null)
+  const [savingEmergency, setSavingEmergency] = useState(false)
+  const [emergencySaved, setEmergencySaved] = useState(false)
   const refreshed = useRef(false)
 
   useEffect(() => {
@@ -37,6 +55,19 @@ export default function SettingsPage() {
     setLimit(String(settings.speedLimitKmh))
     setReady(true)
   }, [settings, ready])
+
+  useEffect(() => {
+    if (settings === undefined || schoolReady) return
+    setSchoolLocation(settings.schoolLocation ?? null)
+    setSchoolReady(true)
+  }, [settings, schoolReady])
+
+  useEffect(() => {
+    if (settings === undefined || emergencyReady) return
+    setEmergencyName(settings.emergencyContact?.name ?? '')
+    setEmergencyPhone(settings.emergencyContact?.phone ?? '')
+    setEmergencyReady(true)
+  }, [settings, emergencyReady])
 
   useEffect(() => {
     if (refreshed.current) return
@@ -56,6 +87,35 @@ export default function SettingsPage() {
 
   const savedLimit = settings?.speedLimitKmh
   const limitUnchanged = savedLimit != null && limit !== '' && Number(limit) === savedLimit
+
+  const changeSchool = async (location) => {
+    setSchoolLocation(location)
+    setSavingSchool(true)
+    setSchoolError(null)
+    setSchoolSaved(false)
+    try {
+      await saveSchoolLocation({ schoolLocation: location })
+      setSchoolSaved(true)
+    } catch (err) {
+      setSchoolError(readMutationError(err).message)
+    } finally {
+      setSavingSchool(false)
+    }
+  }
+
+  const saveEmergency = async () => {
+    setSavingEmergency(true)
+    setEmergencyError(null)
+    setEmergencySaved(false)
+    try {
+      await saveEmergencyContact({ name: emergencyName, phone: emergencyPhone })
+      setEmergencySaved(true)
+    } catch (err) {
+      setEmergencyError(readMutationError(err).message)
+    } finally {
+      setSavingEmergency(false)
+    }
+  }
 
   const saveLimit = async () => {
     const speedLimitKmh = Number(limit)
@@ -125,6 +185,68 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeading title="Settings" description="School-wide options for the admin console." />
+
+      <Card title="School address" subtitle="One address for every student. Change it here instead of on each student.">
+        {settings === undefined ? (
+          <p className="text-sm text-slate-500">Loading school address…</p>
+        ) : (
+          <div className="max-w-lg">
+            <LocationField
+              label="School address"
+              value={schoolLocation}
+              onChange={changeSchool}
+              savedLocations={savedLocations}
+            />
+            {schoolError && <p className="mt-2 text-xs text-red-600">{schoolError}</p>}
+            {savingSchool && <p className="mt-2 text-sm text-slate-500">Saving…</p>}
+            {schoolSaved && !savingSchool && <p className="mt-2 text-sm font-medium text-green-600">Saved</p>}
+          </div>
+        )}
+      </Card>
+
+      <Card
+        title="Emergency contact"
+        subtitle="Parents see this on the driver screen. One contact for the whole school."
+      >
+        {settings === undefined ? (
+          <p className="text-sm text-slate-500">Loading emergency contact…</p>
+        ) : (
+          <div className="max-w-lg space-y-4">
+            <FormField label="Name" htmlFor="emergency-name" optional>
+              <input
+                id="emergency-name"
+                className={inputClass()}
+                value={emergencyName}
+                onChange={(e) => {
+                  setEmergencyName(e.target.value)
+                  setEmergencyError(null)
+                  setEmergencySaved(false)
+                }}
+                placeholder="e.g. School office"
+              />
+            </FormField>
+            <FormField label="Phone" htmlFor="emergency-phone" optional error={emergencyError}>
+              <input
+                id="emergency-phone"
+                className={inputClass(Boolean(emergencyError))}
+                value={emergencyPhone}
+                onChange={(e) => {
+                  setEmergencyPhone(e.target.value)
+                  setEmergencyError(null)
+                  setEmergencySaved(false)
+                }}
+                placeholder="+92 300 1234567"
+              />
+            </FormField>
+            <div className="flex items-center gap-3">
+              <Button onClick={saveEmergency} disabled={savingEmergency}>
+                {savingEmergency ? 'Saving…' : 'Save emergency contact'}
+              </Button>
+              {emergencySaved && <span className="text-sm font-medium text-green-600">Saved</span>}
+            </div>
+          </div>
+        )}
+      </Card>
 
       <Card
         title="Speed limit"

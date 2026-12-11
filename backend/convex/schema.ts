@@ -9,6 +9,7 @@ import {
   paymentMethodValidator,
   studentFields,
   tripPointValidator,
+  locationValidator,
   tripStatusValidator,
   vehicleFields,
 } from "./lib/validators";
@@ -171,6 +172,10 @@ export default defineSchema({
   feeSettings: defineTable({
     key: v.string(),
     speedLimitKmh: v.optional(v.number()),
+    // One address for the whole school. Students keep only a residence (`dropoffLocation`).
+    schoolLocation: v.optional(v.union(locationValidator, v.null())),
+    // Shown on the parent app's driver screen. Omitted until an admin saves it.
+    emergencyContact: v.optional(v.object({ name: v.string(), phone: v.string() })),
   }).index("by_key", ["key"]),
 
   /**
