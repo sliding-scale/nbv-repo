@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Marker, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { Maximize } from 'lucide-react'
 import { DEFAULT_MAP_CENTER } from '../../config/maps'
+import useAnimatedPosition from '../../hooks/useAnimatedPosition'
 import { useSpeedLimit } from '../../hooks/useSpeedLimit'
 import { isSpeeding, movementStateFor, movementStates, positionOf } from '../../utils/liveTracking'
 import OsmCanvas from './OsmCanvas'
@@ -65,10 +66,13 @@ function VanDot({ vehicle, highlighted, onClick }) {
   const state = movementStates[stateId]
   const speeding = isSpeeding(vehicle, speedLimit)
   const color = speeding ? '#dc2626' : state.color
+  const position = useAnimatedPosition(positionOf(vehicle))
+  // Stable icon: the position changes every animation frame, and a new icon would rebuild the marker's DOM.
+  const icon = useMemo(() => dotIcon(color, highlighted ? 22 : 16), [color, highlighted])
   return (
     <Marker
-      position={toLatLng(positionOf(vehicle))}
-      icon={dotIcon(color, highlighted ? 22 : 16)}
+      position={toLatLng(position)}
+      icon={icon}
       zIndexOffset={highlighted ? 1000 : 0}
       eventHandlers={{ click: () => onClick(vehicle) }}
       title={`${vehicle.name} · ${state.label}`}
