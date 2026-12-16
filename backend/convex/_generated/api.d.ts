@@ -28,6 +28,7 @@ import type * as lib_ingestion from "../lib/ingestion.js";
 import type * as lib_locations from "../lib/locations.js";
 import type * as lib_monitoringConfig from "../lib/monitoringConfig.js";
 import type * as lib_parents from "../lib/parents.js";
+import type * as lib_pickupArrival from "../lib/pickupArrival.js";
 import type * as lib_students from "../lib/students.js";
 import type * as lib_trackingSchedule from "../lib/trackingSchedule.js";
 import type * as lib_validators from "../lib/validators.js";
@@ -69,6 +70,7 @@ declare const fullApi: ApiFromModules<{
   "lib/locations": typeof lib_locations;
   "lib/monitoringConfig": typeof lib_monitoringConfig;
   "lib/parents": typeof lib_parents;
+  "lib/pickupArrival": typeof lib_pickupArrival;
   "lib/students": typeof lib_students;
   "lib/trackingSchedule": typeof lib_trackingSchedule;
   "lib/validators": typeof lib_validators;

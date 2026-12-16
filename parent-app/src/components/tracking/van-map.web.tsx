@@ -6,9 +6,11 @@ import {
   APIProvider,
   ColorScheme,
   Map,
+  Polyline,
   useMap,
 } from '@vis.gl/react-google-maps';
-import { DEFAULT_CENTER, distanceKm, FOLLOW_GLIDE_KM, GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID, VAN_ZOOM } from '@/lib/tracking';
+import { useTheme } from '@/hooks/use-theme';
+import { DEFAULT_CENTER, GOOGLE_MAPS_API_KEY, GOOGLE_MAPS_MAP_ID, VAN_ZOOM } from '@/lib/tracking';
 import { OsmVanMap } from './osm-van-map';
 import { StopMarker } from './stop-marker';
 import type { VanMapProps } from './van-map.types';
@@ -25,16 +27,27 @@ class MapCrash extends Component<{ fallback: ReactNode; children: ReactNode }, {
 }
 
 const FRAME_PADDING = 56;
+/** DirectionsService lives in the routes library. Loaded with the map so the van can follow roads. */
+const MAP_LIBRARIES = ['routes'];
 
 /**
- * Camera: once the first answer arrives, frame the van and the stops together. After that,
- * while following, keep the van centred at the parent's zoom; "re-centre" zooms back in on it.
+ * Camera: frame the van and the stops once. A new fix pans once to that point. The van
+ * itself slides every frame, so the camera does not chase each step. "Re-centre" zooms back in.
  */
-function CameraController({ van, stops, loaded, follow, insets }: Omit<VanMapProps, 'stale' | 'onUserPan'>) {
+function CameraController({
+  van,
+  motion,
+  stops,
+  loaded,
+  follow,
+  insets,
+}: Omit<VanMapProps, 'stale' | 'onUserPan' | 'path'>) {
   const map = useMap();
   const framed = useRef(false);
   const lastVan = useRef<string | null>(null);
   const lastFollow = useRef(follow);
+  const motionNow = useRef(motion);
+  motionNow.current = motion;
   const vanKey = van ? `${van.lat},${van.lng}` : null;
 
   useEffect(() => {
@@ -44,7 +57,8 @@ function CameraController({ van, stops, loaded, follow, insets }: Omit<VanMapPro
       framed.current = true;
       lastVan.current = vanKey;
       lastFollow.current = follow;
-      const points = [...(van ? [van] : []), ...stops];
+      const anchor = motion ?? van;
+      const points = [...(anchor ? [anchor] : []), ...stops];
       if (points.length === 1) {
         map.setCenter(points[0]);
         map.setZoom(VAN_ZOOM);
@@ -69,22 +83,15 @@ function CameraController({ van, stops, loaded, follow, insets }: Omit<VanMapPro
     }
 
     const recentred = follow && !lastFollow.current;
-    const moved = vanKey !== lastVan.current;
-    const previous = lastVan.current?.split(',').map(Number);
-    const glide =
-      van &&
-      previous?.length === 2 &&
-      Number.isFinite(previous[0]) &&
-      Number.isFinite(previous[1]) &&
-      distanceKm({ lat: previous[0], lng: previous[1] }, van) <= FOLLOW_GLIDE_KM;
+    const reportedMoved = vanKey !== lastVan.current;
     lastFollow.current = follow;
     lastVan.current = vanKey;
-    if (!van || !follow) return;
-    if (recentred || moved) {
-      if (glide) map.panTo(van);
-      else map.setCenter(van);
-    }
-    if (recentred && (map.getZoom() ?? 0) < VAN_ZOOM) map.setZoom(VAN_ZOOM);
+    const target = motionNow.current ?? van;
+    if (!follow || !target) return;
+    if (recentred) {
+      map.panTo(target);
+      if ((map.getZoom() ?? 0) < VAN_ZOOM) map.setZoom(VAN_ZOOM);
+    } else if (reportedMoved && van) map.panTo(van);
   }, [map, loaded, vanKey, follow]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
 }
@@ -92,7 +99,9 @@ function CameraController({ van, stops, loaded, follow, insets }: Omit<VanMapPro
 /** Web version of the van map. Google Maps first, OpenStreetMap when Google cannot draw. */
 export function VanMap(props: VanMapProps) {
   const scheme = useColorScheme();
+  const colors = useTheme();
   const [failed, setFailed] = useState(!GOOGLE_MAPS_API_KEY);
+  const drawn = props.motion ?? props.van;
 
   useEffect(() => {
     if (!GOOGLE_MAPS_API_KEY) return undefined;
@@ -111,7 +120,7 @@ export function VanMap(props: VanMapProps) {
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <APIProvider apiKey={GOOGLE_MAPS_API_KEY} onError={() => setFailed(true)}>
+      <APIProvider apiKey={GOOGLE_MAPS_API_KEY} libraries={MAP_LIBRARIES} onError={() => setFailed(true)}>
         <MapCrash fallback={<OsmVanMap {...props} />}>
         <Map
           mapId={GOOGLE_MAPS_MAP_ID}
@@ -124,6 +133,16 @@ export function VanMap(props: VanMapProps) {
           onDragstart={props.onUserPan}
           style={{ width: '100%', height: '100%' }}
         >
+          {props.path.length >= 2 && (
+            <Polyline
+              path={props.path}
+              strokeColor={colors.primary}
+              strokeWeight={5}
+              strokeOpacity={0.95}
+              clickable={false}
+              zIndex={0}
+            />
+          )}
           {props.stops.map((stop) => (
             <AdvancedMarker
               key={stop.kind}
@@ -135,12 +154,19 @@ export function VanMap(props: VanMapProps) {
               <StopMarker stop={stop} />
             </AdvancedMarker>
           ))}
-          {props.van && (
-            <AdvancedMarker position={props.van} anchorPoint={AdvancedMarkerAnchorPoint.CENTER} clickable={false} zIndex={2}>
+          {drawn && (
+            <AdvancedMarker position={drawn} anchorPoint={AdvancedMarkerAnchorPoint.CENTER} clickable={false} zIndex={2}>
               <VanMarker stale={props.stale} pulse />
             </AdvancedMarker>
           )}
-          <CameraController van={props.van} stops={props.stops} loaded={props.loaded} follow={props.follow} insets={props.insets} />
+          <CameraController
+            van={props.van}
+            motion={props.motion}
+            stops={props.stops}
+            loaded={props.loaded}
+            follow={props.follow}
+            insets={props.insets}
+          />
         </Map>
         </MapCrash>
       </APIProvider>

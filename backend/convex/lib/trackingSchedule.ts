@@ -68,6 +68,22 @@ export function schoolMinutes(now: number) {
   return hour * 60 + minute;
 }
 
+/** School calendar date (Asia/Karachi) as YYYY-MM-DD. */
+export function schoolDate(at: number) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: SCHOOL_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(at));
+  const read = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  const year = read("year");
+  const month = read("month");
+  const day = read("day");
+  if (!year || !month || !day) throw new Error("Could not resolve the school date.");
+  return `${year}-${month}-${day}`;
+}
+
 export function decideTracking(windows: TrackingWindows, now: number): { open: boolean; reason: TrackingReason } {
   const minute = schoolMinutes(now);
   if (minute >= windows.pickupStart && minute < windows.pickupEnd) return { open: true, reason: "pickup" };

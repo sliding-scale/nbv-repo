@@ -113,6 +113,20 @@ export default defineSchema({
     lastAccepted: v.optional(v.object({ t: v.number(), lat: v.number(), lng: v.number() })),
   }).index("by_vehicleId", ["vehicleId"]),
 
+  /**
+   * Whether the van has stopped at a student's residence during the pickup window, one row per
+   * student per school day. Written by tracker ingestion from GPS alone (no driver input).
+   * The parent app uses it to switch the pickup line from "van → home" to "van → school".
+   */
+  pickupArrivals: defineTable({
+    studentId: v.id("students"),
+    day: v.string(), // school date, YYYY-MM-DD (Asia/Karachi)
+    // GPS time the van first came near the residence in the current visit; null while away.
+    nearSince: v.union(v.number(), v.null()),
+    // GPS time the stop counted as reached; null until then.
+    reachedAt: v.union(v.number(), v.null()),
+  }).index("by_studentId_and_day", ["studentId", "day"]),
+
   // Integration credentials and API tokens are never stored in the database: credentials
   // live in deployment env vars and tokens only in the poll action's memory.
 

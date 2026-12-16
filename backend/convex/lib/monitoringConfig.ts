@@ -19,3 +19,13 @@ export const GPS_STALE_MAX_AGE_MS = { driving: 15 * 60_000, parked: 30 * 60_000 
 export const PARKED_SAMPLE_MS = 5 * 60_000;
 /** Movement smaller than this (metres) between reports counts as standing still. */
 export const MIN_MOVE_METRES = 15;
+
+/**
+ * Pickup arrival (lib/pickupArrival.ts). During the pickup window, the van has reached a
+ * student's residence once it is within ARRIVAL_RADIUS_METRES with the engine on and either
+ * reports a near-standstill speed or stays that close for ARRIVAL_DWELL_MS.
+ * Driving past the house at speed counts as neither.
+ */
+export const ARRIVAL_RADIUS_METRES = 100;
+export const ARRIVAL_STOPPED_KMH = 5;
+export const ARRIVAL_DWELL_MS = 30_000;

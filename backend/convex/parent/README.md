@@ -52,6 +52,12 @@ address, driver or trips. It picks the first active child of the parent that has
 per parent for now). The van is hidden (`tracking_off`) when the school switch or this van's
 switch is off, and `outside_hours` when the window is closed. It's reactive, so a Settings
 or Vehicles change hides the van straight away.
+A live van also carries `session` (`"pickup"`, `"dropoff"`, or `null` when an admin forced tracking
+on) and `reachedHome`. The app draws the line van → home at pickup, van → school once
+`reachedHome` is true, and van → home at drop-off. `reachedHome` comes from GPS alone
+(`lib/pickupArrival.ts`, called by tracker ingestion): during the pickup window the van counts as
+having reached a rider's residence when it is within 100 m with the engine on and either nearly
+stopped (≤ 5 km/h) or there for 30 s. One `pickupArrivals` row per student per school day.
 `stops` holds the child's pickup and drop-off points (`{ lat, lng, label }` or null), set on the
 Students page. They're the parent's own child's data, so they're returned even when tracking is off.
 

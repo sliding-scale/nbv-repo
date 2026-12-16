@@ -9,12 +9,16 @@
  * on its own each time tracker ingestion writes new telemetry, and switches off as soon as the
  * school switch is off, the schedule closes, or this van's parent tracking is off.
  *
+ * A live van also carries `session` ("pickup", "dropoff" or null when forced on) and, for pickup,
+ * `reachedHome`: whether the van has already stopped at this child's residence today (from GPS).
+ *
  * `stops.pickup` is the school address from Settings. `stops.dropoff` is this child's residence.
  * Both are returned even when tracking is off.
  */
 import { v } from "convex/values";
 import { query } from "../_generated/server";
 import { getFeeSettings } from "../lib/finance";
+import { hasReachedHome } from "../lib/pickupArrival";
 import { getTrackingSchedule } from "../lib/trackingSchedule";
 import type { Location } from "../lib/validators";
 import { requireActiveParent } from "./access";
@@ -38,6 +42,11 @@ const vanValidator = v.union(
     lat: v.number(),
     lng: v.number(),
     reportedAt: v.number(), // GPS fix time of the last tracker report, ms since epoch
+    // Which window is open: the app draws the line toward school or toward home from this.
+    // null when an admin forced tracking on outside the windows.
+    session: v.union(v.literal("pickup"), v.literal("dropoff"), v.null()),
+    // Pickup only: the van has already stopped at this child's residence today.
+    reachedHome: v.boolean(),
   }),
 );
 
@@ -81,6 +90,8 @@ export const myVan = query({
     if (!vehicle.telemetry) return result({ state: "no_location" });
 
     const { lat, lng, reportedAt } = vehicle.telemetry;
-    return result({ state: "live", lat, lng, reportedAt });
+    const session = schedule.reason === "pickup" || schedule.reason === "dropoff" ? schedule.reason : null;
+    const reachedHome = session === "pickup" && (await hasReachedHome(ctx, child._id, reportedAt));
+    return result({ state: "live", lat, lng, reportedAt, session, reachedHome });
   },
 });

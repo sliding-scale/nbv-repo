@@ -35,6 +35,30 @@ function rideCopy(state: VanState['state'] | undefined) {
   }
 }
 
+/** The top status card: what the van is doing right now, in the parent's terms. */
+function statusCopy(van: VanState | undefined) {
+  if (van?.state === 'live') {
+    if (van.session === 'pickup' && !van.reachedHome) {
+      return { kicker: 'MORNING PICKUP', title: 'Your driver is on the way', detail: 'Get your child ready, the van is heading to you' };
+    }
+    if (van.session === 'pickup') {
+      return { kicker: 'MORNING PICKUP', title: 'Heading to school', detail: 'Your child is on the way to school' };
+    }
+    if (van.session === 'dropoff') {
+      return { kicker: 'AFTERNOON DROP-OFF', title: 'On the way home', detail: 'Your child will be with you shortly' };
+    }
+    return { kicker: 'LIVE TRACKING', title: 'The van is on the road', detail: 'Open the map to see where it is' };
+  }
+  if (van?.state === 'outside_hours') {
+    return { kicker: "TODAY'S RIDE", title: 'No ride right now', detail: 'Live updates start at pickup and drop-off' };
+  }
+  if (van === undefined) {
+    return { kicker: "TODAY'S RIDE", title: 'Checking the ride', detail: 'Looking up your van' };
+  }
+  const ride = rideCopy(van.state);
+  return { kicker: "TODAY'S RIDE", title: ride.title, detail: ride.detail };
+}
+
 /** Signed-in home. Cards open the map, driver, and fee screens. There is no tab bar. */
 export default function HomeScreen() {
   const colors = useTheme();
@@ -54,25 +78,7 @@ export default function HomeScreen() {
   const ride = rideCopy(tracking?.van.state);
   const driverName = driver?.van?.driverName?.trim() || 'Not added yet';
 
-  const feeTitle = !fees
-    ? 'Checking this month'
-    : !fees.childName
-      ? 'No child linked'
-      : unpaid.length > 0
-        ? 'Payment is due'
-        : paid
-          ? 'Payment received'
-          : 'No fee this month';
-  const feeDetail = !fees
-    ? 'Loading the van fee'
-    : !fees.childName
-      ? 'Ask the school to link your child'
-      : unpaid.length > 0
-        ? `${formatFee(outstanding)} outstanding`
-        : paid
-          ? `${formatFee(current?.amount ?? 0)} paid`
-          : 'Nothing to pay yet';
-  const feeAction = fees?.childName ? 'View fees' : '';
+  const status = statusCopy(tracking?.van);
   const feeAmount = unpaid.length > 0 ? formatFee(outstanding) : current ? formatFee(current.amount) : '—';
   const feeStatus = !fees ? 'Checking' : unpaid.length > 0 ? 'unpaid' : paid ? 'paid' : 'No fee yet';
   const feeTone = unpaid.length > 0 ? colors.danger : paid ? colors.success : colors.textMuted;
@@ -110,8 +116,8 @@ export default function HomeScreen() {
         <View>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${feeTitle}. ${feeDetail}`}
-            onPress={() => router.push('/fees')}
+            accessibilityLabel={`${status.title}. ${status.detail}`}
+            onPress={() => router.push('/track')}
             style={({ pressed }) => [styles.feeCard, { backgroundColor: colors.primary, opacity: pressed ? 0.94 : 1 }]}
           >
             <View style={styles.glow} />
@@ -119,15 +125,9 @@ export default function HomeScreen() {
               <Ionicons name="school" size={22} color={colors.onPrimary} />
             </View>
             <View style={styles.feeCopy}>
-              <Text style={styles.feeKicker}>
-                {unpaid.length > 0 ? 'VAN FEE · OUTSTANDING' : `VAN FEE · ${monthLabel.toUpperCase()}`}
-              </Text>
-              <Text style={styles.feeTitle}>{feeTitle}</Text>
-              <Text style={styles.feeDetail}>{feeDetail}</Text>
-            </View>
-            <View style={[styles.payButton, { backgroundColor: colors.onPrimary }]}>
-              <Text style={[styles.payLabel, { color: colors.primary }]}>{feeAction}</Text>
-              <Ionicons name="arrow-forward" size={14} color={colors.primary} />
+              <Text style={styles.feeKicker}>{status.kicker}</Text>
+              <Text style={styles.feeTitle}>{status.title}</Text>
+              <Text style={styles.feeDetail}>{status.detail}</Text>
             </View>
           </Pressable>
         </View>
@@ -289,15 +289,6 @@ const styles = StyleSheet.create({
   feeKicker: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '700', letterSpacing: 0.6 },
   feeTitle: { color: '#ffffff', fontSize: 17, fontWeight: '700' },
   feeDetail: { color: 'rgba(255,255,255,0.82)', fontSize: 13 },
-  payButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  payLabel: { fontSize: 13, fontWeight: '700' },
   section: { gap: spacing.sm },
   sectionLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },

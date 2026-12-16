@@ -1,14 +1,16 @@
 import { createElement, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useTheme } from '@/hooks/use-theme';
 import type { VanMapProps } from './van-map.types';
 import { OSM_MAP_HTML } from './osm-map-html';
 
 /** OpenStreetMap van map for the parent website, used when Google Maps cannot draw. */
-export function OsmVanMap({ van, stops, loaded, stale, follow, onUserPan }: VanMapProps) {
+export function OsmVanMap({ van, motion, path, stops, loaded, stale, follow, onUserPan }: VanMapProps) {
+  const colors = useTheme();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const payload = useMemo(
-    () => JSON.stringify({ van, stops, loaded, stale, follow }),
-    [van, stops, loaded, stale, follow],
+    () => JSON.stringify({ van, motion, path, lineColor: colors.primary, stops, loaded, stale, follow }),
+    [van, motion, path, colors.primary, stops, loaded, stale, follow],
   );
 
   useEffect(() => {
