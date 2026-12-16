@@ -13,7 +13,7 @@ import { spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { api } from '@/lib/api';
 import { useParentQuery } from '@/lib/use-parent-query';
-import { formatReportTime, isStale, stopsForMap, useNow, type VanState } from '@/lib/tracking';
+import { formatReportTime, isStale, lineStops, stopsForMap, useGlidingVan, useNow, type VanState } from '@/lib/tracking';
 
 type Ionicon = ComponentProps<typeof Ionicons>['name'];
 
@@ -60,7 +60,9 @@ function goHome() {
 
 /**
  * Full-screen map of the parent's child's van. Opened from the home tile.
- * Shows only where the van is and its Last Reporting time.
+ * The van slides along the road. At pickup the line runs to the child's home, then to school
+ * once the van has stopped at the home; at drop-off it runs to the home.
+ * The screen also shows when the van last reported.
  */
 export default function TrackScreen() {
   const colors = useTheme();
@@ -72,8 +74,13 @@ export default function TrackScreen() {
   const [follow, setFollow] = useState(true);
 
   const live = van?.state === 'live' ? van : null;
+  const reported = live ? { lat: live.lat, lng: live.lng } : null;
+  const home = stops.find((stop) => stop.kind === 'dropoff') ?? null;
+  const school = stops.find((stop) => stop.kind === 'pickup') ?? null;
+  const ahead = lineStops(live?.session ?? null, live?.reachedHome ?? false, home, school);
+  const glide = useGlidingVan(reported, live?.reportedAt ?? null, ahead);
   const stale = live ? isStale(live.reportedAt, now) : false;
-  const status = van === undefined ? null : van.state === 'live' ? null : STATUS[van.state];
+  const status = van === undefined || van.state === 'live' ? null : STATUS[van.state];
 
   const top = insets.top + spacing.md;
   const bottom = Math.max(insets.bottom, spacing.lg);
@@ -81,7 +88,9 @@ export default function TrackScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
       <VanMap
-        van={live ? { lat: live.lat, lng: live.lng } : null}
+        van={reported}
+        motion={glide.motion}
+        path={glide.path}
         stops={stops}
         loaded={data !== undefined}
         stale={stale}

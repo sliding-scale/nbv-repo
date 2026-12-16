@@ -1,8 +1,12 @@
 import type { LatLng, MapStop } from '@/lib/tracking';
 
 export type VanMapProps = {
-  /** The van's last reported position, or null while it isn't known. */
+  /** The van's last reported position. A new fix starts the camera following the moving van. */
   van: LatLng | null;
+  /** Where the van icon is drawn. Slides from the previous report to the latest one. */
+  motion: LatLng | null;
+  /** Remaining drive from the moving van to the child's home. Empty when that home is not set. */
+  path: LatLng[];
   /** The child's pickup/drop-off points (may be empty). */
   stops: MapStop[];
   /** False until the first answer from the backend, so the map frames everything once it's known. */

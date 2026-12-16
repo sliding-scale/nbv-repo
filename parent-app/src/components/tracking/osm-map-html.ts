@@ -16,7 +16,18 @@ export const OSM_MAP_HTML = `<!DOCTYPE html>
 <script>
 var map = L.map('map', { zoomControl: false }).setView([31.5204, 74.3587], 12);
 L.maplibreGL({ style: 'https://tiles.openfreemap.org/styles/liberty' }).addTo(map);
-var layer = L.layerGroup().addTo(map);
+var stopsLayer = L.layerGroup().addTo(map);
+var routeLine = L.polyline([], {
+  color: '#2563eb',
+  weight: 5,
+  opacity: 0.95,
+  interactive: false,
+  lineCap: 'round',
+  lineJoin: 'round'
+}).addTo(map);
+var vanMarker = null;
+var vanLook = '';
+var stopsKey = '';
 var framed = false;
 var lastVan = null;
 var lastFollow = true;
@@ -28,50 +39,67 @@ function icon(color, size) {
     iconAnchor: [size / 2, size / 2]
   });
 }
-function apply(state) {
-  layer.clearLayers();
-  (state.stops || []).forEach(function (stop) {
-    L.marker([stop.lat, stop.lng], {
-      icon: icon(stop.kind === 'pickup' ? '#2563eb' : '#16a34a', 14),
-      interactive: false
-    }).addTo(layer);
-  });
-  if (state.van) {
-    L.marker([state.van.lat, state.van.lng], {
-      icon: icon(state.stale ? '#94a3b8' : '#2563eb', 18),
+function ensureVan(drawn, stale) {
+  if (!drawn) {
+    if (vanMarker) {
+      map.removeLayer(vanMarker);
+      vanMarker = null;
+      vanLook = '';
+    }
+    return;
+  }
+  var look = stale ? 'stale' : 'live';
+  if (!vanMarker) {
+    vanMarker = L.marker([drawn.lat, drawn.lng], {
+      icon: icon(look === 'stale' ? '#94a3b8' : '#2563eb', 18),
       interactive: false,
       zIndexOffset: 1000
-    }).addTo(layer);
+    }).addTo(map);
+    vanLook = look;
+    return;
   }
+  vanMarker.setLatLng([drawn.lat, drawn.lng]);
+  if (vanLook !== look) {
+    vanLook = look;
+    vanMarker.setIcon(icon(look === 'stale' ? '#94a3b8' : '#2563eb', 18));
+  }
+}
+function apply(state) {
+  var nextStops = JSON.stringify(state.stops || []);
+  if (nextStops !== stopsKey) {
+    stopsKey = nextStops;
+    stopsLayer.clearLayers();
+    (state.stops || []).forEach(function (stop) {
+      L.marker([stop.lat, stop.lng], {
+        icon: icon(stop.kind === 'pickup' ? '#2563eb' : '#16a34a', 14),
+        interactive: false
+      }).addTo(stopsLayer);
+    });
+  }
+  if (state.lineColor) routeLine.setStyle({ color: state.lineColor });
+  var path = state.path || [];
+  routeLine.setLatLngs(path.length >= 2 ? path.map(function (point) { return [point.lat, point.lng]; }) : []);
+  var drawn = state.motion || state.van;
+  ensureVan(drawn, state.stale);
   if (!state.loaded) return;
   var vanKey = state.van ? state.van.lat + ',' + state.van.lng : null;
   if (!framed) {
     framed = true;
     lastVan = vanKey;
     lastFollow = !!state.follow;
-    var points = (state.van ? [state.van] : []).concat(state.stops || []);
+    var anchor = state.motion || state.van;
+    var points = (anchor ? [anchor] : []).concat(state.stops || []);
     if (points.length === 1) map.setView([points[0].lat, points[0].lng], 16);
     else if (points.length > 1) map.fitBounds(points.map(function (point) { return [point.lat, point.lng]; }), { padding: [80, 80] });
     return;
   }
   var recentred = !!state.follow && !lastFollow;
-  var moved = vanKey !== lastVan;
-  var previous = lastVan ? lastVan.split(',') : null;
-  var glide = false;
-  if (state.van && previous && previous.length === 2) {
-    var toRad = Math.PI / 180;
-    var dLat = (state.van.lat - Number(previous[0])) * toRad;
-    var dLng = (state.van.lng - Number(previous[1])) * toRad;
-    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(Number(previous[0]) * toRad) * Math.cos(state.van.lat * toRad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
-    glide = 2 * 6371 * Math.asin(Math.sqrt(h)) <= 0.8;
-  }
+  var reportedMoved = vanKey !== lastVan;
   lastFollow = !!state.follow;
   lastVan = vanKey;
-  if (state.van && state.follow && (recentred || moved)) {
-    if (glide) map.panTo([state.van.lat, state.van.lng]);
-    else map.setView([state.van.lat, state.van.lng], map.getZoom(), { animate: false });
-    if (recentred && map.getZoom() < 16) map.setZoom(16);
-  }
+  if (!state.follow || !drawn) return;
+  if (recentred) map.setView([drawn.lat, drawn.lng], Math.max(map.getZoom(), 16));
+  else if (reportedMoved && state.van) map.panTo([state.van.lat, state.van.lng]);
 }
 function onMessage(event) {
   if (typeof event.data !== 'string' || event.data.charAt(0) !== '{') return;

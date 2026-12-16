@@ -1,7 +1,8 @@
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useColorScheme } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
-import { DEFAULT_CENTER, distanceKm, FOLLOW_GLIDE_KM, GOOGLE_MAPS_API_KEY, type LatLng } from '@/lib/tracking';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { useTheme } from '@/hooks/use-theme';
+import { DEFAULT_CENTER, GOOGLE_MAPS_API_KEY, type LatLng } from '@/lib/tracking';
 import { darkMapStyle, lightMapStyle } from './map-style';
 import { OsmVanMap } from './osm-van-map';
 import { StopMarker } from './stop-marker';
@@ -49,18 +50,22 @@ function useMarkerRedraw(look: string) {
 }
 
 /** Phone map (Android/iOS). The web version is van-map.web.tsx. */
-function NativeMap({ van, stops, loaded, stale, follow, onUserPan, insets }: VanMapProps) {
+function NativeMap({ van, motion, path, stops, loaded, stale, follow, onUserPan, insets }: VanMapProps) {
   const scheme = useColorScheme();
+  const colors = useTheme();
   const mapRef = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
   const redrawVan = useMarkerRedraw(`${stale}-${scheme}`);
   const redrawStops = useMarkerRedraw(`${scheme}-${stops.map((s) => s.label).join('|')}`);
+  const drawn = motion ?? van;
 
-  // Camera: once the first answer arrives, frame the van and the stops together. After that,
-  // while following, keep the van centred at the parent's zoom; "re-centre" zooms back in on it.
+  // Camera: frame the van and the stops once. A new fix pans once to that point. The van
+  // itself slides every frame, so the camera does not chase each step. "Re-centre" zooms back in.
   const framed = useRef(false);
   const lastVan = useRef<string | null>(null);
   const lastFollow = useRef(follow);
+  const motionNow = useRef(motion);
+  motionNow.current = motion;
   const vanKey = van ? `${van.lat},${van.lng}` : null;
 
   useEffect(() => {
@@ -71,7 +76,8 @@ function NativeMap({ van, stops, loaded, stale, follow, onUserPan, insets }: Van
       framed.current = true;
       lastVan.current = vanKey;
       lastFollow.current = follow;
-      const points = [...(van ? [van] : []), ...stops];
+      const anchor = motion ?? van;
+      const points = [...(anchor ? [anchor] : []), ...stops];
       if (points.length === 1) map.animateToRegion(region(points[0], VAN_DELTA), 0);
       else if (points.length > 1) {
         map.fitToCoordinates(points.map(coord), {
@@ -88,19 +94,13 @@ function NativeMap({ van, stops, loaded, stale, follow, onUserPan, insets }: Van
     }
 
     const recentred = follow && !lastFollow.current;
-    const moved = vanKey !== lastVan.current;
-    const previous = lastVan.current?.split(',').map(Number);
-    const glide =
-      van &&
-      previous?.length === 2 &&
-      Number.isFinite(previous[0]) &&
-      Number.isFinite(previous[1]) &&
-      distanceKm({ lat: previous[0], lng: previous[1] }, van) <= FOLLOW_GLIDE_KM;
+    const reportedMoved = vanKey !== lastVan.current;
     lastFollow.current = follow;
     lastVan.current = vanKey;
-    if (!van || !follow) return;
-    if (recentred) map.animateToRegion(region(van, VAN_DELTA), glide ? 500 : 0);
-    else if (moved) map.animateCamera({ center: coord(van) }, { duration: glide ? 700 : 0 });
+    const target = motionNow.current ?? van;
+    if (!follow || !target) return;
+    if (recentred) map.animateToRegion(region(target, VAN_DELTA), 600);
+    else if (reportedMoved && van) map.animateCamera({ center: coord(van) }, { duration: 800 });
   }, [ready, loaded, vanKey, follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -121,6 +121,17 @@ function NativeMap({ van, stops, loaded, stale, follow, onUserPan, insets }: Van
       rotateEnabled={false}
       pitchEnabled={false}
     >
+      {path.length >= 2 && (
+        <Polyline
+          coordinates={path.map(coord)}
+          strokeColor={colors.primary}
+          strokeWidth={5}
+          lineCap="round"
+          lineJoin="round"
+          tappable={false}
+          zIndex={0}
+        />
+      )}
       {stops.map((stop) => (
         <Marker
           key={stop.kind}
@@ -133,9 +144,9 @@ function NativeMap({ van, stops, loaded, stale, follow, onUserPan, insets }: Van
           <StopMarker stop={stop} />
         </Marker>
       ))}
-      {van && (
+      {drawn && (
         <Marker
-          coordinate={coord(van)}
+          coordinate={coord(drawn)}
           anchor={{ x: 0.5, y: 0.5 }}
           tracksViewChanges={redrawVan}
           tappable={false}

@@ -14,6 +14,7 @@ import {
   MIN_MOVE_METRES,
   PARKED_SAMPLE_MS,
 } from "./monitoringConfig";
+import { recordPickupArrivals } from "./pickupArrival";
 import { normalizeCode } from "./vehicles";
 
 export type NormalizedReport = {
@@ -206,7 +207,10 @@ export async function ingestReport(
     });
   }
 
-  // 5. Remember this report for the next comparison. lastAccepted stays on the fix the map shows.
+  // 5. Pickup: has the van stopped at a rider's residence? Only believable fixes count.
+  if (accepted) await recordPickupArrivals(ctx, vehicle._id, r);
+
+  // 6. Remember this report for the next comparison. lastAccepted stays on the fix the map shows.
   const lastAccepted = accepted ? { t: r.gpsAt, lat: r.lat, lng: r.lng } : (state?.lastAccepted ?? anchor);
   const nextState = {
     vehicleId: vehicle._id,
