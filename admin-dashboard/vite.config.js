@@ -23,6 +23,7 @@ function spaFallback() {
 const pwa = VitePWA({
   registerType: 'prompt', // PwaStatus asks before swapping in a new build
   includeManifestIcons: false, // already matched by workbox.globPatterns
+  useCredentials: true, // Vercel Deployment Protection needs cookies on the manifest request
   manifest: {
     id: '/',
     name: 'VanTrack Admin',
