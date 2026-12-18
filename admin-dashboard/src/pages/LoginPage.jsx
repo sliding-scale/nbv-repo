@@ -30,7 +30,7 @@ export default function LoginPage() {
   const redirectTo = location.state?.from?.pathname ?? '/'
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-2">
+    <div className="grid min-h-dvh lg:grid-cols-2">
       {/* Brand panel (hidden on small screens) */}
       <aside className="relative hidden overflow-hidden bg-slate-900 p-12 text-slate-300 lg:flex lg:flex-col">
         <div className="pointer-events-none absolute -top-32 -right-32 size-96 rounded-full bg-blue-600/20 blur-3xl" />

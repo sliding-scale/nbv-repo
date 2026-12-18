@@ -29,6 +29,7 @@ export default function TripSection({ trips, now }) {
         <p className="mb-3 text-sm text-slate-500">The van isn’t on a trip right now.</p>
       )}
 
+      <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-xs text-slate-500">
@@ -51,6 +52,7 @@ export default function TripSection({ trips, now }) {
           ))}
         </tbody>
       </table>
+      </div>
     </Section>
   )
 }

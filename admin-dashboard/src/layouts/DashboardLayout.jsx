@@ -10,7 +10,7 @@ export default function DashboardLayout() {
   const current = navItems.find((item) => item.path === pathname)
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
       <Sidebar open={sidebarOpen} onNavigate={() => setSidebarOpen(false)} />
       {sidebarOpen && (
         <div className="fixed inset-0 z-20 bg-slate-900/45 lg:hidden" onClick={() => setSidebarOpen(false)} />

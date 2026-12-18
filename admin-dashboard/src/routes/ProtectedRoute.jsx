@@ -8,7 +8,7 @@ import FullPageLoader from '../components/common/FullPageLoader'
 
 function AccessDenied({ email, onSignOut }) {
   return (
-    <div className="grid min-h-screen place-items-center p-4">
+    <div className="grid min-h-dvh place-items-center p-4">
       <div className="max-w-md rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-900">
         <div className="mb-2 flex items-center gap-2 font-semibold">
           <ShieldX size={18} /> No admin access

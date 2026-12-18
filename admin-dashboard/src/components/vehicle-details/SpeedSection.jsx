@@ -66,7 +66,7 @@ export default function SpeedSection({ vehicle, trips, alerts }) {
           </div>
           <SpeedChart track={chartTrip.track} limit={speedLimit} />
           {showData && (
-            <div className="mt-2 max-h-48 overflow-y-auto rounded-lg border border-slate-200">
+            <div className="mt-2 max-h-48 overflow-auto rounded-lg border border-slate-200">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-slate-50 text-left text-slate-500">
                   <tr>

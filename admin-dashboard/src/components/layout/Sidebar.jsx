@@ -6,7 +6,7 @@ import UserMenu from './UserMenu'
 export default function Sidebar({ open, onNavigate }) {
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-30 flex w-62 flex-col bg-slate-900 text-slate-300 transition-transform duration-200 lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-30 flex w-62 flex-col bg-slate-900 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-slate-300 transition-transform duration-200 lg:translate-x-0 ${
         open ? 'translate-x-0' : '-translate-x-full'
       }`}
     >

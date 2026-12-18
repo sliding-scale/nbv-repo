@@ -1,7 +1,7 @@
 /** Underline tabs. `tabs` = [{ id, label, count? }]. */
 export default function Tabs({ tabs, value, onChange, label }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-1 border-b border-slate-200">
+    <div role="tablist" aria-label={label} className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-slate-200)] [scrollbar-width:none]">
       {tabs.map((t) => {
         const selected = t.id === value
         return (
@@ -13,7 +13,7 @@ export default function Tabs({ tabs, value, onChange, label }) {
             aria-selected={selected}
             aria-controls={`panel-${t.id}`}
             onClick={() => onChange(t.id)}
-            className={`-mb-px flex cursor-pointer items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${
+            className={`flex shrink-0 cursor-pointer items-center whitespace-nowrap gap-2 border-b-2 px-4 py-2.5 text-sm font-medium ${
               selected ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
