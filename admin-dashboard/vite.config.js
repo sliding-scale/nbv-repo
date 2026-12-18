@@ -27,7 +27,7 @@ const pwa = VitePWA({
   manifest: {
     id: '/',
     name: 'VanTrack Admin',
-    short_name: 'VanTrack',
+    short_name: 'VanTrack Admin',
     description: 'Fleet, students, trips and fees for VanTrack school vans.',
     start_url: '/',
     scope: '/',
