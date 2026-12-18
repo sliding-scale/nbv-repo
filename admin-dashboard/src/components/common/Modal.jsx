@@ -40,7 +40,7 @@ export default function Modal({ open, title, description, onClose, size = 'md', 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${widths[size]}`}
+        className={`relative flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-xl sm:rounded-2xl sm:pb-0 ${widths[size]}`}
       >
         <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div>

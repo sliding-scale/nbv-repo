@@ -73,8 +73,8 @@ export default function LiveTrackingPage() {
           .join(' · ')}
       />
 
-      <div className="grid gap-4 lg:h-[calc(100vh-12rem)] lg:min-h-[520px] lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="h-[60vh] min-h-[360px] lg:h-full">
+      <div className="grid gap-4 lg:h-[calc(100dvh-12rem)] lg:min-h-[520px] lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="h-[60dvh] min-h-[360px] lg:h-full">
           <FleetMap
             vehicles={onMap}
             vehiclesById={vehiclesById}
