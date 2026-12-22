@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
@@ -14,6 +14,11 @@ function spaFallback() {
     writeBundle(options) {
       if (!options.dir) return
       copyFileSync(join(options.dir, 'index.html'), join(options.dir, '404.html'))
+      // Public pages linked from Google Play must answer 200, not the 404 fallback.
+      for (const page of ['privacy-policy', 'request-deletion']) {
+        mkdirSync(join(options.dir, page), { recursive: true })
+        copyFileSync(join(options.dir, 'index.html'), join(options.dir, page, 'index.html'))
+      }
     },
   }
 }
