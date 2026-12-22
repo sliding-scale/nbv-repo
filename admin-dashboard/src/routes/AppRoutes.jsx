@@ -13,6 +13,8 @@ import StudentsPage from '../pages/StudentsPage'
 import LiveTrackingPage from '../pages/LiveTrackingPage'
 import TripsPage from '../pages/TripsPage'
 import VehiclesPage from '../pages/VehiclesPage'
+import PrivacyPolicyPage from '../pages/PrivacyPolicyPage'
+import RequestDeletionPage from '../pages/RequestDeletionPage'
 import { navItems } from '../config/navigation'
 
 // Sidebar paths that have a real page; the rest get a "coming soon" placeholder.
@@ -21,6 +23,10 @@ const BUILT_PAGES = ['/', '/vehicles', '/live-tracking', '/trips', '/students', 
 export default function AppRoutes() {
   return (
     <Routes>
+      {/* Public pages, open without sign-in (linked from Google Play and the app). */}
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+      <Route path="/request-deletion" element={<RequestDeletionPage />} />
+
       <Route element={<PublicOnlyRoute />}>
         {/* "/*" lets Clerk handle its own sub-steps, e.g. /login/factor-one */}
         <Route path="/login/*" element={<LoginPage />} />

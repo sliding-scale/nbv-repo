@@ -7,14 +7,24 @@
  * code expires after OTP_TTL_MINUTES and is single-use, and wrong codes are rate-limited.
  * Only this one email is affected; every other parent still gets a random emailed code.
  *
+ * How it works: Convex Auth generates and stores a random code as usual. When the provider in
+ * ./otpEmail would email it to the reviewer address, it calls useFixedReviewerCode instead,
+ * which replaces the stored hash with the hash of the fixed code. No email is sent.
+ *
+ * The fixed code works like a permanent password for the demo account: link only test data
+ * to it, keep the code out of git, and unset REVIEW_LOGIN_CODE once review is done.
+ *
  * Deployment env vars (both required; unset either one to turn this off):
  *   REVIEW_LOGIN_EMAIL  the demo parent's email, e.g. "reviewer@vantrack.app"
- *   REVIEW_LOGIN_CODE   a 6-digit code, e.g. "123456"
+ *   REVIEW_LOGIN_CODE   a 6-digit code
  */
+import { sha256 } from "@oslojs/crypto/sha2";
 import { v } from "convex/values";
 import { internalMutation } from "../_generated/server";
 
 const CODE_PATTERN = /^\d{6}$/; // must match OTP_LENGTH in ./otpEmail and the app's code input
+// Same value as OTP_PROVIDER_ID in ./otpEmail; repeated so this file doesn't import it back.
+const PROVIDER_ID = "resend-otp";
 
 /** The configured reviewer login, or null when it is off or misconfigured. */
 export function reviewerLogin(): { email: string; code: string } | null {
@@ -30,14 +40,18 @@ export function isReviewerEmail(email: string) {
 }
 
 /** Same hashing Convex Auth uses for authVerificationCodes.code (lowercase hex SHA-256). */
-async function sha256Hex(input: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+function sha256Hex(input: string) {
+  return Array.from(sha256(new TextEncoder().encode(input)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
 /**
  * Swaps the random code Convex Auth just stored for the reviewer email for the fixed one.
  * Called by the OTP provider in place of emailing the code.
+ *
+ * `email` must be the identifier exactly as Convex Auth passed it (it is the account's
+ * providerAccountId); `token` is the random code it just generated.
  */
 export const useFixedReviewerCode = internalMutation({
   args: { email: v.string(), token: v.string() },
@@ -48,12 +62,26 @@ export const useFixedReviewerCode = internalMutation({
       throw new Error("Reviewer login is not configured for this email.");
     }
 
-    // The row Convex Auth inserted for this request (it stores only the hash of the code).
+    // Go through the reviewer's own account so no other parent's code can ever be matched
+    // (random 6-digit codes can collide, so looking up by code hash alone isn't safe).
+    const account = await ctx.db
+      .query("authAccounts")
+      .withIndex("providerAndAccountId", (q) =>
+        q.eq("provider", PROVIDER_ID).eq("providerAccountId", email),
+      )
+      .unique();
+    if (!account) throw new Error("No sign-in account for the reviewer email.");
+
+    // Convex Auth keeps at most one pending code per account.
     const stored = await ctx.db
       .query("authVerificationCodes")
-      .withIndex("code", (q) => q.eq("code", "")) // overwritten just below
-      .first();
-    void stored;
+      .withIndex("accountId", (q) => q.eq("accountId", account._id))
+      .unique();
+    if (!stored || stored.provider !== PROVIDER_ID || stored.code !== sha256Hex(token)) {
+      throw new Error("The reviewer sign-in code to replace was not found.");
+    }
+
+    await ctx.db.patch("authVerificationCodes", stored._id, { code: sha256Hex(reviewer.code) });
     return null;
   },
 });
