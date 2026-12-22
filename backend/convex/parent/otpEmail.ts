@@ -14,6 +14,9 @@
 import { Email } from "@convex-dev/auth/providers/Email";
 import { generateRandomString, type RandomReader } from "@oslojs/crypto/random";
 import { Resend } from "resend";
+import { internal } from "../_generated/api";
+import type { ActionCtx } from "../_generated/server";
+import { isReviewerEmail } from "./reviewerLogin";
 
 export const OTP_PROVIDER_ID = "resend-otp";
 export const OTP_LENGTH = 6;
@@ -105,7 +108,14 @@ export const ResendOTP = Email({
   },
   // Only reached for registered, non-deactivated parents: the createOrUpdateUser callback
   // (parent/signInRules.ts) runs first and rejects every other email before a code exists.
-  async sendVerificationRequest({ identifier: email, token }) {
+  // Convex Auth passes the action ctx as a second argument, though its types leave it out.
+  async sendVerificationRequest({ identifier: email, token }, ctx?: ActionCtx) {
+    // App-store reviewer (parent/reviewerLogin.ts): swap in the fixed code instead of emailing.
+    if (isReviewerEmail(email)) {
+      if (!ctx) throw new Error("Reviewer login needs the Convex Auth action context.");
+      await ctx.runMutation(internal.parent.reviewerLogin.useFixedReviewerCode, { email, token });
+      return;
+    }
     await sendCodeEmail(email, token, "sign-in");
   },
 });
