@@ -40,8 +40,10 @@ import type * as parent_driver from "../parent/driver.js";
 import type * as parent_emailChange from "../parent/emailChange.js";
 import type * as parent_fees from "../parent/fees.js";
 import type * as parent_otpEmail from "../parent/otpEmail.js";
+import type * as parent_reviewerLogin from "../parent/reviewerLogin.js";
 import type * as parent_signInRules from "../parent/signInRules.js";
 import type * as parent_tracking from "../parent/tracking.js";
+import type * as public_deletionRequests from "../public/deletionRequests.js";
 
 import type {
   ApiFromModules,
@@ -82,8 +84,10 @@ declare const fullApi: ApiFromModules<{
   "parent/emailChange": typeof parent_emailChange;
   "parent/fees": typeof parent_fees;
   "parent/otpEmail": typeof parent_otpEmail;
+  "parent/reviewerLogin": typeof parent_reviewerLogin;
   "parent/signInRules": typeof parent_signInRules;
   "parent/tracking": typeof parent_tracking;
+  "public/deletionRequests": typeof public_deletionRequests;
 }>;
 
 /**

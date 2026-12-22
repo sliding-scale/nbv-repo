@@ -61,6 +61,22 @@ export default defineSchema({
     failedAttempts: v.number(),
   }).index("by_parentId", ["parentId"]),
 
+  /**
+   * Account deletion requests from the public form at /request-deletion on the admin
+   * dashboard domain (the URL given to Google Play). No sign-in needed; an admin handles
+   * each request and sets status to "completed".
+   */
+  deletionRequests: defineTable({
+    email: v.string(),
+    emailNormalized: v.string(),
+    fullName: v.string(), // "" when not given
+    reason: v.string(), // "" when not given
+    status: v.union(v.literal("pending"), v.literal("completed")),
+    createdAt: v.number(),
+  })
+    .index("by_emailNormalized_and_status", ["emailNormalized", "status"])
+    .index("by_status", ["status"]),
+
   vehicles: defineTable({
     ...vehicleFields,
     registrationNormalized: v.string(),
