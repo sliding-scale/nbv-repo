@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "com.getslidingscale.nbv",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSLocationWhenInUseUsageDescription": "VanTrack uses your location to show where you are on the map relative to your child's school van."
       }
     },
     "android": {
