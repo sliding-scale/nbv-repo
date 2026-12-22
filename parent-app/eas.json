@@ -17,6 +17,12 @@
       "production": {
         "android": {
           "track": "internal"
+        },
+        "ios": {
+          "ascApiKeyPath": "C:/Users/Dell/Desktop/AuthKey_33Z44Z9686.p8",
+          "ascApiKeyId": "33Z44Z9686",
+          "ascApiKeyIssuerId": "3422335e-ad49-4a25-b979-5811eb0d20d0",
+          "ascAppId": "6848044335"
         }
       }
     }
